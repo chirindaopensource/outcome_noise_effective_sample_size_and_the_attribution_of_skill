@@ -1071,8 +1071,19 @@ print(results["recommendations"]["recommendations"][
 
 # 5. Show the overall verdict of the verification
 print("Overall pass:", results["verification_report"]["overall_pass"])
+# Show the claims that wait for the robustness analyses
+print("Pending claims:", results["verification_report"]["pending_claims"])
 
-# 6. Show where the figure and the run manifest were saved
+# 6. Show how the first executive's record and traits were combined
+ceo: Dict[str, Any] = results["individual_evaluations"][
+    "posterior_evaluations"]["ceo"]
+# Print the prior, the record and the posterior on yearly skill
+print(f"CEO skill: prior={ceo['prior_mean']:.4f}  "
+      f"record={ceo['record_mean']:.4f}  "
+      f"posterior={ceo['posterior_mean']:.4f}  "
+      f"record share={ceo['record_share']:.0%}")
+
+# 7. Show where the figure and the run manifest were saved
 print("Figure 1:", results["figure1"]["figure_path"])
 # Print the path of the manifest
 print("Manifest:", results["manifest"])
@@ -1081,11 +1092,13 @@ print("Manifest:", results["manifest"])
 With the seed above, the output includes these lines:
 
 ```text
-active_share validated=False score=-0.0000  lower bound=-0.0037
+active_share validated=False score=0.0015  lower bound=-0.0044
 brier_scores validated=False score=0.5096  lower bound=0.4999
 ceo_traits   validated=True  score=0.4374  lower bound=0.2901
 stage_gate   validated=True  score=0.6938  lower bound=0.6379
 Overall pass: True
+Pending claims: ['claim4_top_tail_principle']
+CEO skill: prior=-0.0217  record=0.1390  posterior=0.0045  record share=16%
 ```
 
 Read these results as follows.
@@ -1093,7 +1106,8 @@ Read these results as follows.
 - **The domain table and Table 1** come from the paper's calibrations in `config`, not from the synthetic tables. They stay the same whatever data are supplied.
 - **The validation scores** come from the synthetic tables. The score is $R^{2}$ for `active_share` and `ceo_traits`, where chance is 0, and the area under the ROC curve for `brier_scores` and `stage_gate`, where chance is 0.5. A metric is validated only when its lower confidence bound is above chance.
 - **`active_share` fails** because the generator draws it independently of alpha. **`brier_scores` fails** although forecasters differ in skill, because one standardized score says little about later accuracy.
-- **`Overall pass`** means that the code agrees with the values published in the paper. It says nothing about real data.
+- **`Overall pass`** means that the code agrees with the values published in the paper. It says nothing about real data, and it does not cover a pending claim: the top-tail claim is tested only by the robustness analyses.
+- **The executive** beat the industry by 14 percent a year, but eight noisy years are weak evidence. The record therefore carries only 16 percent of the estimate, and the traits, which predict below-average performance, pull it down to 0.45 percent a year.
 
 ### **Step 5: Running the Robustness Analyses (Optional)**
 
@@ -1107,15 +1121,19 @@ cleaned: Dict[str, pd.DataFrame] = cleanse_and_normalize(
 # Run the sensitivity sweep, the simulations and the year-by-year tests
 robustness: Dict[str, Any] = run_robustness_analyses(config, cleaned)
 
-# Show each domain's class at both ends of its published range
+# Show each domain's class and budget at both ends of its published ranges
 print(robustness["extreme_classifications"].to_string())
 # Show how often the best observed actor lies outside the true top decile
 print(robustness["top_tail"]["vc_probability_not_in_top_decile"])
+# Show how often skill is found in populations that have none
+print(robustness["multiplicity"]["null_discovery_rate"])
 # Show the metrics that failed the year-by-year test
 print(robustness["summary"]["removed_from_recommendation_layer"])
 ```
 
-In this example the best observed actor lies outside the true top decile in 94 percent of the heavy-tailed draws. This is the paper's caveat about top performers: in heavy-tailed domains an extreme record is weak evidence of skill.
+In this example the best observed actor lies outside the true top decile in 94 percent of the heavy-tailed draws. This is the paper's caveat about top performers: in heavy-tailed domains an extreme record is weak evidence of skill. The false-discovery procedure finds someone significant in 10 percent of the populations without skill, which is its nominal rate.
+
+The table of extremes also shows that the most favorable corners of active equity (4.22) and venture capital (3.83) exceed the large-effect threshold of 3.125. The paper says that they approach it.
 
 ### **Summary of the Execution Flow**
 

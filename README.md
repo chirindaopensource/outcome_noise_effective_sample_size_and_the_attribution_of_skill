@@ -65,7 +65,7 @@ The project builds a **screening tool that says how much weight an outcome recor
 > - **What is not reproduced.** The paper takes its calibrations from earlier studies and supplies no dataset, so this project does not re-estimate them from real records.
 > - **What the synthetic tests show.** They show that the code runs and behaves as intended, and they say nothing about real players, funds, forecasters or executives.
 > - **Which metrics passed.** On the synthetic tables, executive traits and stage-gate quality predicted outcomes out of sample. Active share and Brier scores did not, so the pipeline recommends neither.
-> - **What is reconstructed.** The paper describes its algorithms in prose, so the validation test, the date rules, the likelihood and the false-discovery procedure are this project's own choices, which are described below.
+> - **What is reconstructed.** The paper describes its algorithms in prose, so the validation test, the date rules, the prior, the likelihood and the false-discovery procedure are this project's own choices, which are described below.
 
 ## Table of Contents
 
@@ -92,7 +92,7 @@ The project builds a **screening tool that says how much weight an outcome recor
 
 This project implements the methodology of Ulrich (2026). Its core is the Jupyter notebook `outcome_noise_effective_sample_size_and_the_attribution_of_skill_draft.ipynb`.
 
-- **Size.** The notebook defines **124 callables: 119 functions and 5 classes**. They were counted with Python's `ast` module, and [`inputs_discussion.txt`](inputs_discussion.txt) lists the imports that each one needs.
+- **Size.** The notebook defines **130 callables: 125 functions and 5 classes**, counted with Python's `ast` module.
 - **Organisation.** The code is divided into **13 tasks**, each in its own cell and each with one main function.
 - **Key callable.** Task 12 holds `run_lucky_or_good_replication`, which runs the study in one call and is demonstrated in the usage example.
 
@@ -151,13 +151,18 @@ $$
 
 The test of "beats chance" is this project's choice: the lower end of a 95 percent bootstrap interval must lie above 0.5 for the area under the ROC curve (AUC), or above 0 for $R^{2}$.
 
-**Combining the two sources.** The prediction $\pi$ serves as the prior and the individual's record supplies a likelihood $L$, whose weight depends on the domain's position:
+**Combining the two sources.** The metric supplies a prior on the individual's skill and the record supplies a likelihood. The posterior averages the two "with weights set by their reliabilities". With prior mean $\mu$ and spread $\tau$, and a record of mean $\bar{y}$ worth $n$ independent outcomes:
 
 $$
-\mathrm{posterior}\propto\pi L^{w},\qquad w=\mathrm{SNR}^{2}N_{\mathrm{eff}}
+\mathrm{posterior\ mean}=(1-s)\mu+s\bar{y},\qquad s=\frac{w}{1+w},\qquad w=\frac{\tau^{2}n}{\sigma^{2}}
 $$
 
-The paper does not define $L$, so the code uses the likelihood ratio of an actor one skill standard deviation above the baseline to an actor at the baseline. The result is not normalized, so it ranks actors and is not a probability. Long records give extreme values, because each observation enters both $L$ and $w$.
+When $\tau=\sigma_{\mathrm{skill}}$ and $n=N_{\mathrm{eff}}$, $w$ is the paper's $\mathrm{SNR}^{2}N_{\mathrm{eff}}$. The paper gives no formula, so these are this project's choices:
+
+- **The likelihood** is normal for returns and Bernoulli, with a beta prior, for free throws and chess. Each outcome counts once, and a record is never worth more than the domain's $N_{\mathrm{eff}}$.
+- **The prior** depends on where the prediction $\pi_{\ast}$ lies in the population, $z$ standard deviations from its mean, and on the metric's out-of-sample $R^{2}$: $\mu=\sigma_{\mathrm{skill}}\sqrt{R^{2}}\,z$ above the population average, and $\tau=\sigma_{\mathrm{skill}}\sqrt{1-R^{2}}$. Without a validated metric it is the population average with spread $\sigma_{\mathrm{skill}}$.
+- **Unknowable does not always mean that the prior dominates.** At the paper's central values a career record carries 26 percent of the posterior for chief executives, but 80 percent for active equity and 85 percent for venture capital. The output reports the computed share.
+- **The product form** $\pi L^{w}$ of Algorithm 4 is kept in Task 8 for reference only. Applied to the likelihood of a whole record, it would count every outcome repeatedly.
 
 **Structural advantage.** Past success brings better deals, recruits and capital, so part of an apparent advantage $A$ is structural, $S$. Only the remainder is credited to the actor, and in an unknowable domain nothing is:
 
@@ -165,19 +170,20 @@ $$
 \mathrm{skill}=A-S
 $$
 
-**Many actors.** Choosing the best of many records calls for a correction for multiple testing. The code follows the false-discovery approach that the paper cites, estimating the share of actors without skill from their p-values and applying the Benjamini–Hochberg procedure.
+**Many actors.** Choosing the best of many records calls for a correction for multiple testing. The code follows the false-discovery approach that the paper cites, estimating the share of actors without skill from their p-values and applying the Benjamini–Hochberg procedure. Only active funds are tested, and the tests are two-sided, so the result counts significantly good and significantly bad funds separately.
 
 ## Features
 
 - **13 tasks, one notebook.** Each task is one cell with its own main function, so a single step can be run and studied by itself.
 - **One end-to-end function.** `run_lucky_or_good_replication` takes the configuration and the input tables, and it runs the study from validation to verification.
 - **A portable calculation.** Two numbers place any decision domain on the map, so `algo1_detection_screening` can be applied to a domain that the paper does not cover.
-- **Results checked against the paper.** The run compares its budgets, Table 1 cells and classes with the published values, and it raises an error when one of them does not agree.
+- **Results checked against the paper.** The run compares its budgets, Table 1 cells, classes and configured constants with the published values, and it raises an error when one of them does not agree.
 - **Exact thresholds.** Classification uses 3.125 and not the displayed 3.13, so rounding cannot change a verdict.
+- **Units checked.** Validation stops when a probability, a share or a win–loss outcome lies outside its defined range, for example when probabilities are given in percent.
 - **Validation before use.** A process metric is used for an individual only if it predicted outcomes on data that were kept out of the fit.
 - **No look-ahead in the forecasting test.** A training row is removed when its outcome was not yet known on the date that separates training from validation.
-- **Refusals built in.** The code credits no skill in an unknowable domain, and it uses a labelled default prior when no metric has been validated.
-- **Selection effects simulated.** Two simulations show how often an extreme record belongs to an actor who is not among the most skilled.
+- **Refusals built in.** The code credits no skill in an unknowable domain, and it falls back to a labelled population prior when no metric has been validated.
+- **Selection effects simulated.** Simulations show how often an extreme record belongs to an actor who is not among the most skilled, and how often the false-discovery procedure finds skill in a population that has none.
 - **A traceable run.** Every table and report is saved, and a manifest lists the inputs, outputs and time of each step.
 
 ## Methodology Implemented
@@ -297,14 +303,15 @@ def run_lucky_or_good_replication(
 - **It writes into one folder.** A second run in the same folder replaces the earlier files and starts a new manifest, so give each run its own folder if you want to keep both.
 - **It leaves the robustness analyses out.** The result marks them as pending, and `run_robustness_analyses` performs them in a separate call.
 
-**Returns.** The function returns a dictionary with 11 entries: the validation and cleansing reports, the basketball examples, the domain table, Table 1, the paths and data of Figure 1, the outputs of the algorithms, the validated metrics with the recommendations, the verification report, the status of the robustness analyses and the path of the manifest. The Bayesian results of Task 10 are not in this dictionary; they are saved in `task10_pipeline.json`.
+**Returns.** The function returns a dictionary with 12 entries: the validation and cleansing reports, the basketball examples, the domain table, Table 1, the paths and data of Figure 1, the outputs of the algorithms, the validated metrics with the recommendations, the individual evaluations of Task 10, the verification report, the status of the robustness analyses and the path of the manifest. The Task 10 results are also saved in `artifacts/task10_pipeline.json`.
 
 ### The other entry points
 
 - **`algo1_detection_screening`** takes $\sigma$, $\sigma_{\mathrm{skill}}$ and $N_{\mathrm{eff}}$ for any domain and returns its signal-to-noise ratio, budget and class.
 - **`algo2_equicorrelation_adjustment`** converts a raw number of outcomes and a correlation into an effective number.
 - **`algo3_population_validation`** tests a process metric on a population and, if it passes, returns the prediction for one individual.
-- **`algo4_bayesian_integration`** combines a prior with an outcome likelihood under the weight of the domain.
+- **`algo4_bayesian_integration`** gives the weight of the domain and the literal product form; it is a reference case.
+- **`compute_posterior_evaluation`** combines a prior on skill with an individual's record and returns the posterior mean, its spread and the probability of above-average skill.
 - **`algo5_cumulative_advantage_correction`** subtracts structural advantage, or refuses to credit skill when the domain is unknowable.
 - **`run_robustness_analyses`** runs the sensitivity sweep, the simulations and the year-by-year tests of Task 13.
 - **`run_core_statistics`** recomputes the statistics of every domain with their boundary checks, and it is meant for separate use because the end-to-end call uses its component functions directly.
@@ -344,7 +351,7 @@ The pipeline takes 13 DataFrames, and Task 1 validates them before any other tas
 | --- | --- | ---: | --- |
 | `df_nba_free_throws` | Free-throw attempt | 8 | Empirical version of the free-throw example, and one shooter's record |
 | `df_nba_coach_games` | Coach and game | 7 | Average win rate in the coaching example |
-| `df_mutual_fund_returns` | Fund and year | 8 | Test of active share, and p-values of the funds |
+| `df_mutual_fund_returns` | Fund and year | 8 | Test of active share, and p-values of the active funds |
 | `df_ceo_firm_year` | Executive and year | 8 | One executive's record of industry-adjusted returns |
 | `df_ceo_trait_assessments` | Executive | 5 | Test of three trait scores |
 | `df_geopolitical_forecast` | Forecaster, question and date | 7 | Test of Brier scores |
@@ -362,7 +369,7 @@ The usage example shows every column name and type. Five rules matter most when 
 - **Failures must be included.** A population that contains only successes cannot validate a metric, so the code stops when a yes-or-no outcome has a single value.
 - **Forecasts need both dates.** The forecast date and the resolution date decide which rows may be used for training, and a forecast without a resolution date is dropped.
 - **Shooters need 100 attempts.** Players with fewer career attempts are removed, a limit that this project chose because the paper gives none.
-- **The first row supplies the individual.** Task 9 predicts for the first row of each table, and Task 10 uses the first shooter, executive and fund, so the order of the rows matters for those illustrations.
+- **The first row supplies the individual.** Task 9 predicts for the first row of each table, and Task 10 uses the first shooter, executive and active fund, so the order of the rows matters for those illustrations.
 
 ## Usage
 
@@ -1441,8 +1448,19 @@ print(results["recommendations"]["recommendations"][
 
 # 5. Show the overall verdict of the verification
 print("Overall pass:", results["verification_report"]["overall_pass"])
+# Show the claims that wait for the robustness analyses
+print("Pending claims:", results["verification_report"]["pending_claims"])
 
-# 6. Show where the figure and the run manifest were saved
+# 6. Show how the first executive's record and traits were combined
+ceo: Dict[str, Any] = results["individual_evaluations"][
+    "posterior_evaluations"]["ceo"]
+# Print the prior, the record and the posterior on yearly skill
+print(f"CEO skill: prior={ceo['prior_mean']:.4f}  "
+      f"record={ceo['record_mean']:.4f}  "
+      f"posterior={ceo['posterior_mean']:.4f}  "
+      f"record share={ceo['record_share']:.0%}")
+
+# 7. Show where the figure and the run manifest were saved
 print("Figure 1:", results["figure1"]["figure_path"])
 # Print the path of the manifest
 print("Manifest:", results["manifest"])
@@ -1451,11 +1469,13 @@ print("Manifest:", results["manifest"])
 With the seed above, the output includes these lines:
 
 ```text
-active_share validated=False score=-0.0000  lower bound=-0.0037
+active_share validated=False score=0.0015  lower bound=-0.0044
 brier_scores validated=False score=0.5096  lower bound=0.4999
 ceo_traits   validated=True  score=0.4374  lower bound=0.2901
 stage_gate   validated=True  score=0.6938  lower bound=0.6379
 Overall pass: True
+Pending claims: ['claim4_top_tail_principle']
+CEO skill: prior=-0.0217  record=0.1390  posterior=0.0045  record share=16%
 ```
 
 Read these results as follows.
@@ -1463,7 +1483,8 @@ Read these results as follows.
 - **The domain table and Table 1** come from the paper's calibrations in `config`, not from the synthetic tables. They stay the same whatever data are supplied.
 - **The validation scores** come from the synthetic tables. The score is $R^{2}$ for `active_share` and `ceo_traits`, where chance is 0, and the area under the ROC curve for `brier_scores` and `stage_gate`, where chance is 0.5. A metric is validated only when its lower confidence bound is above chance.
 - **`active_share` fails** because the generator draws it independently of alpha. **`brier_scores` fails** although forecasters differ in skill, because one standardized score says little about later accuracy.
-- **`Overall pass`** means that the code agrees with the values published in the paper. It says nothing about real data.
+- **`Overall pass`** means that the code agrees with the values published in the paper. It says nothing about real data, and it does not cover a pending claim: the top-tail claim is tested only by the robustness analyses.
+- **The executive** beat the industry by 14 percent a year, but eight noisy years are weak evidence. The record therefore carries only 16 percent of the estimate, and the traits, which predict below-average performance, pull it down to 0.45 percent a year.
 
 ### **Step 5: Running the Robustness Analyses (Optional)**
 
@@ -1477,15 +1498,19 @@ cleaned: Dict[str, pd.DataFrame] = cleanse_and_normalize(
 # Run the sensitivity sweep, the simulations and the year-by-year tests
 robustness: Dict[str, Any] = run_robustness_analyses(config, cleaned)
 
-# Show each domain's class at both ends of its published range
+# Show each domain's class and budget at both ends of its published ranges
 print(robustness["extreme_classifications"].to_string())
 # Show how often the best observed actor lies outside the true top decile
 print(robustness["top_tail"]["vc_probability_not_in_top_decile"])
+# Show how often skill is found in populations that have none
+print(robustness["multiplicity"]["null_discovery_rate"])
 # Show the metrics that failed the year-by-year test
 print(robustness["summary"]["removed_from_recommendation_layer"])
 ```
 
-In this example the best observed actor lies outside the true top decile in 94 percent of the heavy-tailed draws. This is the paper's caveat about top performers: in heavy-tailed domains an extreme record is weak evidence of skill.
+In this example the best observed actor lies outside the true top decile in 94 percent of the heavy-tailed draws. This is the paper's caveat about top performers: in heavy-tailed domains an extreme record is weak evidence of skill. The false-discovery procedure finds someone significant in 10 percent of the populations without skill, which is its nominal rate.
+
+The table of extremes also shows that the most favorable corners of active equity (4.22) and venture capital (3.83) exceed the large-effect threshold of 3.125. The paper says that they approach it.
 
 ### **Summary of the Execution Flow**
 
@@ -1508,7 +1533,7 @@ In this example the best observed actor lies outside the true top decile in 94 p
 ├── run_manifest.json                        # inputs, outputs and time of each step
 ├── figure1_knowability_map.png              # Figure 1
 ├── figure1_plot_data.csv                    # the two threshold curves
-├── figure1_domain_placements.csv            # the ten points and their ellipses
+├── figure1_domain_placements.csv            # the ten points and their range ellipses
 └── artifacts/
     ├── task1_config_validation.json         # check of the configuration keys
     ├── task2_quality_report.json            # rows removed from each table, with reasons
@@ -1540,12 +1565,11 @@ In this example the best observed actor lies outside the true top decile in 94 p
 outcome_noise_effective_sample_size_and_the_attribution_of_skill/
 ├── outcome_noise_effective_sample_size_and_the_attribution_of_skill_draft.ipynb     # the notebook: Tasks 1 to 13
 ├── outcome_noise_effective_sample_size_and_the_attribution_of_skill_ipo_main_1.png  # Inputs-Processes-Outputs diagram
-├── config.yaml                   # study configuration: 16 blocks, 311 values
+├── config.yaml                   # study configuration: 16 blocks, 317 values
 ├── study_config.json             # the same configuration as JSON
 ├── requirements.txt              # pinned package versions
 ├── usage_example.md              # the usage example, repeated above
 ├── key_callables_discussion.txt  # inputs, process, outputs and equations of the main functions
-├── inputs_discussion.txt         # the imports that each of the 124 callables needs
 ├── LICENSE
 └── README.md
 ```
@@ -1573,7 +1597,7 @@ To place a new domain on the map, call `algo1_detection_screening` with your own
 
 - **Some constants are read from the notebook.** `C0`, `D_MEDIUM`, `D_LARGE`, the class labels and `LEAGUE_MEAN` are taken from the notebook's dictionary when its cells run, so change them there as well as in the file.
 - **Published values are guarded.** Task 1 and Task 11 compare the calibrations with the paper, so a different calibration can stop the end-to-end run. Use the single functions for experiments of that kind.
-- **Some choices are in the code.** The number of bootstrap draws (200), the seeds, the median date split and the default prior of 0.05 are constants in the task cells.
+- **Some choices are in the code.** The number of bootstrap draws (200), the seeds, the median date split and the population prior are set in the task cells.
 - **A changed configuration is a variant.** Report its results as a variant of the study, not as the study.
 
 ## Contributing
@@ -1592,7 +1616,7 @@ Contributions are welcome. Please follow the conventions of the notebook:
 1. **Real data.** Running the pipeline on real fund returns, forecasts or free throws would show whether the published calibrations hold, which this project has not tested.
 2. **Estimated correlations.** Estimating $\rho$ from each domain's records would replace the assumed values, on which $N_{\mathrm{eff}}$ depends heavily.
 3. **Skill averaged over questions.** Testing a forecaster's average Brier score over many questions may predict better than the single scores used here.
-4. **Hierarchical models.** A model that shrinks each actor towards the population would give proper posterior probabilities in place of an unnormalized score.
+4. **Hierarchical models.** The present model takes the skill spread and the noise as known. Estimating both together with every actor's skill would carry their uncertainty into the posterior.
 5. **Comparing two actors.** The paper's constant for two actors, about 3.5, could be given its own map, because allocators often choose between candidates.
 6. **More domains.** Medicine, teaching and public policy could be placed on the map once their noise and sample sizes have been estimated.
 
