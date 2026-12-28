@@ -102,7 +102,7 @@
         "n_eff": 5000,
         "budget": 16.0,
         "classification": "knowable",
-        "sigma_convention": "conditional",
+        "sigma_convention": "pooled",
         "citation": "Empirical NBA career free-throw distribution"
       },
       "high_frequency_trading": {
@@ -112,6 +112,10 @@
         ],
         "sigma_point": 0.02,
         "sigma_skill": 0.005,
+        "sigma_skill_range": [
+          0.0005,
+          0.005
+        ],
         "snr": 0.25,
         "n_eff_range": [
           100000,
@@ -128,9 +132,13 @@
         "sigma_skill": 0.3,
         "snr": 0.6,
         "n_eff": 3000,
+        "n_eff_range": [
+          1000,
+          5000
+        ],
         "budget": 33.0,
         "classification": "knowable",
-        "sigma_convention": "conditional",
+        "sigma_convention": "pooled",
         "draw_handling": "draws folded into non-success for Bernoulli reduction",
         "citation": "Elo (1978); FIDE rating lists"
       },
@@ -199,6 +207,10 @@
         "sigma_skill": 0.04,
         "snr": 0.22,
         "n_eff": 7,
+        "n_eff_range": [
+          5,
+          10
+        ],
         "budget": 0.58,
         "classification": "essentially_unknowable",
         "sigma_convention": "conditional",
@@ -346,7 +358,7 @@
       "validation_rule": "estimate on population that includes failures; validate out of sample"
     },
     "bayesian_integration": {
-      "posterior_form": "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)",
+      "posterior_form": "posterior_mean = (1 - share) * prior_mean + share * record_mean, share = w / (1 + w)",
       "outcome_weight_formula": "SNR^2 * N_eff",
       "unknowable_behavior": "posterior_dominated_by_process_prior",
       "error_1": "discarding_outcome_information_entirely",

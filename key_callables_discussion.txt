@@ -24,7 +24,7 @@ Python implementation author: **CS Chirinda**.
 ### Task 1 — `validate_study_configuration`
 
 - **Inputs**: `config` (the study configuration) and `dataframes` (the 13 input tables by name).
-- **Process**: `validate_config_completeness` checks the required keys; `coerce_to_schema` converts numbers and dates stored as text; `validate_schemas` checks columns and types; `validate_constants` recomputes the detection constants; `validate_domain_calibrations` recomputes every domain's SNR, budget and class.
+- **Process**: `validate_config_completeness` checks the required keys; `coerce_to_schema` converts numbers and dates stored as text; `validate_schemas` checks columns and types; `validate_value_ranges` checks that probabilities, shares and win–loss outcomes are in range; `validate_constants` recomputes the detection constants; `validate_domain_calibrations` recomputes every domain's SNR, budget and class.
 - **Outputs**: a dictionary with `validated_config`, `config_report`, `schema_report`, `constants_report` and `calibration_table`.
 - **Transformation**: the configuration and the tables become pass records and one calibration row per domain. The caller's tables are not altered.
 - **Research role**: confirms the constants behind the threshold, set "at a one-sided 5 percent significance level and 80 percent power".
@@ -64,7 +64,7 @@ $$
 \mathrm{SNR}\sqrt{N_{\mathrm{eff}}}\gt\frac{2.5}{d},\qquad \alpha^{\ast}\approx\frac{2.5\sigma}{\sqrt{N_{\mathrm{eff}}}},\qquad \sigma_{\mathrm{pooled}}=\sqrt{\sigma^{2}+\sigma_{\mathrm{skill}}^{2}}.
 $$
 
-- **Implementation distinction**: a budget of exactly 5.0 or 3.125 counts as detectable with discipline. The founder row gets a budget of 0, because its skill spread cannot be identified. The Task 12 pipeline calls the step callables of this task directly, not this orchestrator.
+- **Implementation distinction**: a budget of exactly 5.0 or 3.125 counts as detectable with discipline. The founder row gets a budget of 0, because its skill spread cannot be identified. The paper states its binary noise values (free throws and chess) as pooled already, so they are not pooled again. The Task 12 pipeline calls the step callables of this task directly, not this orchestrator.
 
 ### Task 4 — `run_basketball_examples`
 
@@ -114,9 +114,9 @@ $$
 ### Task 7 — `build_figure1`
 
 - **Inputs**: `calibration_table` (ten rows), `config` and an optional `output_dir`.
-- **Process**: `build_contour_data` computes the two threshold curves; `compute_domain_placements` finds each point and the size of its ellipse; `render_knowability_map` draws and saves the figure.
+- **Process**: `build_contour_data` computes the two threshold curves; `compute_domain_placements` finds each point and the ellipse that spans its published ranges; `render_knowability_map` draws and saves the figure.
 - **Outputs**: file paths, placements, contour data, the caption and the epistemic note, with one PNG and two CSV files on disk.
-- **Transformation**: SNR and effective sample size become logarithmic coordinates, and calibration ranges become ellipse widths and heights.
+- **Transformation**: SNR and effective sample size become logarithmic coordinates, and calibration ranges become ellipses, centred on the middle of each range and not on the point estimate.
 - **Research role**: draws Figure 1, in which "Dashed contours mark the $d=0.5$ (medium effect) and $d=0.8$ (large effect) detection thresholds."
 - **Equations**: the contour for budget $B^{\ast}$ equal to 5.0 or 3.125, a line of slope $-2$ on log-log axes:
 
@@ -131,7 +131,7 @@ $$
 - **Inputs**: `config`, an optional `calibration_table` and optional `process_data` (features, outcomes and one individual).
 - **Process**: Algorithm 1 screens nine domains; Algorithm 2 adjusts a sample size; Algorithm 3 validates a process metric; Algorithm 4 combines a prior with an outcome record; Algorithm 5 removes structural advantage.
 - **Outputs**: a dictionary with the results of the five algorithms and a small `battery` of reference cases.
-- **Transformation**: parameters and population data become classes, a validated flag, a weight, an unnormalized posterior and an intrinsic-skill residual.
+- **Transformation**: parameters and population data become classes, a validated flag, a weight, a product-form score and an intrinsic-skill residual.
 - **Research role**: turns the paper's prose into five callable procedures, since "The prescription is integration rather than substitution."
 - **Equations**: Algorithm 4 with likelihood $L$ and process prior $\pi$, and Algorithm 5 with total advantage $A$ and structural advantage $S$:
 
@@ -139,7 +139,7 @@ $$
 w=\mathrm{SNR}^{2}N_{\mathrm{eff}},\qquad \mathrm{posterior}\propto\pi L^{w},\qquad \mathrm{skill}=A-S.
 $$
 
-- **Implementation distinction**: a metric is validated only when the lower bound of its 95 percent bootstrap interval beats chance (AUC above 0.5, or $R^{2}$ above 0). Without `process_data`, Algorithm 3 makes no claim. The inputs to Algorithms 4 and 5 here are illustrative. Algorithm 5 refuses to attribute skill in an unknowable domain.
+- **Implementation distinction**: a metric is validated only when the lower bound of its 95 percent bootstrap interval beats chance (AUC above 0.5, or $R^{2}$ above 0). Without `process_data`, Algorithm 3 makes no claim. The inputs to Algorithms 4 and 5 here are illustrative. The product form is a reference only: applied to the likelihood of a whole record, it would count every outcome repeatedly, so Task 10 does not use it. Algorithm 5 refuses to attribute skill in an unknowable domain.
 
 ### Task 9 — `run_population_validation_protocol`
 
@@ -154,28 +154,28 @@ $$
 Y\sim f(X;\theta),\qquad \pi_{\ast}=f(x_{\ast};\hat{\theta})\quad\text{if}\quad V_{\mathrm{lower}}\gt c.
 $$
 
-- **Implementation distinction**: funds and forecasts are split at the median date, and training rows whose outcomes were not yet known at that date are removed; executives and programmes use a random 70/30 split. The paper does not specify these rules. On the synthetic tables active share and Brier scores fail the test, and traits and stage-gate quality pass.
+- **Implementation distinction**: funds and forecasts are split at the median date, and training rows whose outcomes were not yet known at that date are removed; executives and programmes use a random 70/30 split. The paper does not specify these rules. Index funds are left out of the active-share test. On the synthetic tables active share and Brier scores fail the test, and traits and stage-gate quality pass.
 
 ### Task 10 — `run_bayesian_and_cumulative_advantage`
 
-- **Inputs**: `config` and optional `calibration_table`, `process_priors`, `actor_p_values`, `actor_ids` and `outcome_records`.
-- **Process**: `compute_posterior_evaluation` updates a prior with each outcome record; `corrected_intrinsic_skill` applies the deal-flow correction; `bsw_false_discovery_control` corrects for testing many actors.
+- **Inputs**: `config` and optional `calibration_table`, `process_priors`, `actor_p_values`, `actor_ids`, `outcome_records` and `actor_effects`.
+- **Process**: `compute_posterior_evaluation` updates a prior on skill with each outcome record; `corrected_intrinsic_skill` applies the deal-flow correction; `bsw_false_discovery_control` corrects for testing many actors.
 - **Outputs**: a dictionary with `posterior_evaluations`, `corrected_skills` and `multiplicity`.
-- **Transformation**: a prior and an individual record become a log posterior, and a set of p-values becomes q-values and an estimated number of false discoveries.
+- **Transformation**: a prior and an individual record become a posterior mean, its spread and the probability of above-average skill, and a set of p-values becomes q-values and an estimated number of false discoveries.
 - **Research role**: implements the statement that the record's weight "grows with $\mathrm{SNR}^{2}\times N_{\mathrm{eff}}$", and the paper's two corrections to outcome-based attribution.
-- **Equations**: with likelihood ratio $L$ of a skilled to a baseline actor, $m$ p-values and rejection threshold $t$,
+- **Equations**: with prior mean $\mu$ and spread $\tau$, a record of mean $\bar{y}$ worth $n$ independent outcomes, $m$ p-values and rejection threshold $t$,
 
 $$
-\log\mathrm{posterior}=\log\pi+w\log L+\mathrm{const},\qquad \hat{\pi}_{0}=\min\left(1,\frac{\lvert\lbrace p_{i}\gt 0.5\rbrace\rvert}{0.5m}\right),\qquad \hat{F}=\hat{\pi}_{0}mt.
+\mathrm{posterior\ mean}=(1-s)\mu+s\bar{y},\qquad s=\frac{w}{1+w},\qquad w=\frac{\tau^{2}n}{\sigma^{2}},\qquad \hat{\pi}_{0}=\min\left(1,\frac{\lvert\lbrace p_{i}\gt 0.5\rbrace\rvert}{0.5m}\right),\qquad \hat{F}=\hat{\pi}_{0}mt.
 $$
 
-- **Implementation distinction**: the paper does not define $L$, so the likelihood ratio is a choice of this implementation. The posterior is unnormalized: use it to rank actors, not as a probability. Long records give extreme values, because each observation enters both $L$ and $w$. A prior of 0.05 is used, and labelled, when no metric was validated.
+- **Implementation distinction**: the paper gives no formula, so the model is a choice of this implementation: a normal likelihood for returns, and a Bernoulli likelihood with a beta prior for free throws and chess. Each outcome counts once. A validated metric sets the prior by the position of its prediction in the population and by its out-of-sample $R^{2}$; otherwise the population prior is used, and labelled. The note on dominance is built from the computed share of the record, which is 26 percent for a chief executive's career but 80 percent for active equity and 85 percent for venture capital.
 
 ### Task 11 — `verify_everything`
 
 - **Inputs**: `config`, `basketball_results`, `domain_table`, `table1_result`, `contour_data`, and optional `protocol_results` and `robustness_results`.
 - **Process**: `verify_arithmetic` compares computed with published numbers; `verify_classifications` tests each class at the central values and at the most favorable end of its range; `verify_structural_claims` tests four claims and writes a short report.
-- **Outputs**: a dictionary with three reports and `overall_pass`.
+- **Outputs**: a dictionary with three reports, `overall_pass`, `pending_claims` and `complete`.
 - **Transformation**: results become a list of targets with expected value, computed value, tolerance and verdict.
 - **Research role**: checks the paper's own statements, such as "every domain we placed has SNR less than 1".
 - **Equations**: target $k$ passes when
@@ -184,13 +184,13 @@ $$
 \lvert\mathrm{computed}_{k}-\mathrm{expected}_{k}\rvert\le\varepsilon_{k}.
 $$
 
-- **Implementation distinction**: tolerances follow the precision the paper prints, and any failure raises an error. The top-tail claim needs the Task 13 simulations; without them it is reported as pending. A pass means that the code agrees with the paper's published values, not that those values are true.
+- **Implementation distinction**: tolerances follow the precision the paper prints, and any failure raises an error. The top-tail claim needs the Task 13 simulations; without them it is reported as pending and `complete` is false. At the most favorable corner, active equity and venture capital exceed the large-effect threshold, and the report says so. A pass means that the code agrees with the paper's published values, not that those values are true.
 
 ### Task 12 — `run_lucky_or_good_replication`
 
 - **Inputs**: `config`, `dataframes` (required) and an optional `output_dir`.
 - **Process**: it runs Tasks 1 and 2, builds the domain table, computes pooled dispersions and sample sizes, then runs Tasks 4 and 6 to 11 in order. It saves each result and records it in a manifest.
-- **Outputs**: a dictionary of eleven entries, with Parquet, JSON, CSV and PNG files and `run_manifest.json` on disk.
+- **Outputs**: a dictionary of twelve entries, with Parquet, JSON, CSV and PNG files and `run_manifest.json` on disk.
 - **Transformation**: 13 raw tables and one configuration become the complete set of results for one run.
 - **Research role**: performs the study end to end, from the calibrations to a recommendation for each domain on how "the evaluator's posterior combines the two with weights set by their reliabilities".
 - **Equations**: it adds none of its own. The run is accepted only if all three reports of Task 11 pass:
@@ -204,7 +204,7 @@ $$
 ### Task 13 — `run_robustness_analyses`
 
 - **Inputs**: `config` and optional `dataframes`, `calibration_table`, `sweep` and `seed`.
-- **Process**: `sensitivity_sweep` recomputes budgets at 11 correlations; `extreme_classifications` uses both ends of each range; `simulate_bsW_cross_section` and `denrell_liu_top_tail_probability` simulate selection; `rolling_window_validation` tests metrics year by year.
+- **Process**: `sensitivity_sweep` recomputes budgets at 11 correlations; `extreme_classifications` uses both ends of each range; `simulate_bsW_cross_section` and `denrell_liu_top_tail_probability` simulate selection; `null_discovery_rate` runs the false-discovery procedure on populations without skill; `rolling_window_validation` tests metrics year by year.
 - **Outputs**: a dictionary with the sweep, extremes, simulations, rolling validation, revised recommendations and a summary.
 - **Transformation**: one set of central results becomes a range of results under other assumptions.
 - **Research role**: tests the caveat that the top tail "is where outcome-based inference is least trustworthy".
@@ -214,4 +214,4 @@ $$
 P\left(s_{j}\lt q_{0.9}\right),\qquad j=\arg\max_{i}(s_{i}+\varepsilon_{i}).
 $$
 
-- **Implementation distinction**: noise follows a Student t distribution with 3 degrees of freedom, compared with normal noise. In 50 simulated draws of 1,000 actors, the best observed actor was outside the true top decile in 94 percent of heavy-tailed draws and 40 percent of normal ones. A metric that fails year by year is removed from the recommendations.
+- **Implementation distinction**: noise follows a Student t distribution with 3 degrees of freedom, compared with normal noise. In 50 simulated draws of 1,000 actors, the best observed actor was outside the true top decile in 94 percent of heavy-tailed draws and 40 percent of normal ones. The p-values use the same t distribution, so the procedure keeps its nominal 10 percent rate when nobody has skill. With one outcome per actor it finds nobody significant in venture capital or active equity. A metric that fails year by year is removed from the recommendations.

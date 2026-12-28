@@ -214,7 +214,7 @@ domain_calibrations:
 
   # The NBA free-throw domain record (knowable)
   nba_free_throws:
-    # The per-attempt conditional noise
+    # The per-attempt noise, pooled across players
     sigma: 0.43
     # The cross-player skill standard deviation
     sigma_skill: 0.1
@@ -226,8 +226,8 @@ domain_calibrations:
     budget: 16.0
     # The domain classification
     classification: "knowable"
-    # The sigma convention (within-actor conditional noise)
-    sigma_convention: "conditional"
+    # The sigma convention: the paper's binary values are pooled
+    sigma_convention: "pooled"
     # The empirical citation for the calibration
     citation: "Empirical NBA career free-throw distribution"
 
@@ -239,6 +239,8 @@ domain_calibrations:
     sigma_point: 0.02
     # The cross-firm skill standard deviation
     sigma_skill: 0.005
+    # The range of the skill standard deviation, 5 to 50 basis points
+    sigma_skill_range: [0.0005, 0.005]
     # The per-observation signal-to-noise ratio
     snr: 0.25
     # The effective-sample-size range over a career
@@ -256,7 +258,7 @@ domain_calibrations:
 
   # The tournament chess domain record (knowable)
   tournament_chess:
-    # The per-game Bernoulli noise
+    # The per-game Bernoulli noise, pooled across players
     sigma: 0.5
     # The cross-player skill standard deviation
     sigma_skill: 0.3
@@ -264,12 +266,14 @@ domain_calibrations:
     snr: 0.6
     # The effective sample size over a career
     n_eff: 3000
+    # The range of rated games over a career
+    n_eff_range: [1000, 5000]
     # The detection budget
     budget: 33.0
     # The domain classification
     classification: "knowable"
-    # The sigma convention
-    sigma_convention: "conditional"
+    # The sigma convention: the paper's binary values are pooled
+    sigma_convention: "pooled"
     # The draw-handling convention for the Bernoulli reduction
     draw_handling: "draws folded into non-success for Bernoulli reduction"
     # The calibration citation
@@ -366,6 +370,8 @@ domain_calibrations:
     snr: 0.22
     # The effective sample size (independent strategic decisions)
     n_eff: 7
+    # The effective-sample-size range over a tenure
+    n_eff_range: [5, 10]
     # The detection budget, 0.22 * sqrt(7)
     budget: 0.58
     # The domain classification
@@ -522,8 +528,8 @@ population_validation_methodology:
 # Bayesian integration parameters
 # -----------------------------------------------------------------------------
 bayesian_integration:
-  # The posterior combination form
-  posterior_form: "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)"
+  # The posterior combination form: a precision-weighted average
+  posterior_form: "posterior_mean = (1 - share) * prior_mean + share * record_mean, share = w / (1 + w)"
   # The outcome-evidence weight formula
   outcome_weight_formula: "SNR^2 * N_eff"
   # The unknowable-region posterior behavior
