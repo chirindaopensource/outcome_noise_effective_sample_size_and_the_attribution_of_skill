@@ -1,0 +1,474 @@
+{
+  "_header": {
+    "title": "Study configuration: Lucky or Good? Outcome Noise, Effective Sample Size, and the Attribution of Skill",
+    "description": "The STUDY_CONFIG_REVISED dictionary of the notebook, value for value. Equivalent to config.yaml.",
+    "usage": "Pass the STUDY_CONFIG_REVISED entry of this file to run_lucky_or_good_replication as its config argument.",
+    "paper_reference": "Ulrich, K. T. (2026). Lucky or Good? Outcome Noise, Effective Sample Size, and the Attribution of Skill. arXiv preprint arXiv:2607.27544. https://arxiv.org/abs/2607.27544",
+    "author": "CS Chirinda",
+    "license": "MIT",
+    "version": "1.0.0"
+  },
+  "STUDY_CONFIG_REVISED": {
+    "study_metadata": {
+      "title": "Lucky or Good? Outcome Noise, Effective Sample Size, and the Attribution of Skill",
+      "author": "Karl T. Ulrich",
+      "affiliation": "The Wharton School, University of Pennsylvania",
+      "paper_date": "July 30, 2026",
+      "replication_goal": "Regenerate the knowability map, Table 1, worked basketball examples, and prescriptive methodology from raw inputs."
+    },
+    "equations": {
+      "min_detectable_skill": "alpha_star = 2.5 * sigma / sqrt(N_eff)",
+      "pooled_cross_actor_dispersion": "sigma_pooled = sqrt(sigma^2 + sigma_skill^2)",
+      "two_sample_constant": "C_two_sample = 2.5 * sqrt(2) = 3.5355 approximately 3.5",
+      "snr_definition": "SNR = sigma_skill / sigma",
+      "central_detectability_inequality": "SNR * sqrt(N_eff) > 2.5 / d",
+      "detection_budget": "Budget = SNR * sqrt(N_eff)",
+      "equicorrelation_model": "N_eff = N / (1 + (N - 1) * rho)",
+      "effective_sample_size_ceiling": "lim_{N->inf} N_eff = 1 / rho",
+      "outcome_evidence_weight": "weight = SNR^2 * N_eff",
+      "championship_posterior": "P(best|title) = (p_title * pi) / (p_title * pi + ((1 - p_title) / (N_teams - 1)) * (1 - pi))",
+      "brier_score_0_to_2": "Brier_i = 2 * (f_i - o_i)^2",
+      "benchmark_adjusted_return": "adj_ret_t = firm_annual_return_t - benchmark_annual_return_t",
+      "population_validation_model": "Y ~ f(X; theta)",
+      "bayesian_posterior": "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)",
+      "cumulative_advantage_correction": "Skill_intrinsic = Advantage_total - Advantage_structural"
+    },
+    "detection_statistics": {
+      "Z_ALPHA": 1.645,
+      "Z_BETA": 0.842,
+      "C0": 2.5,
+      "TWO_SAMPLE_FACTOR": 1.414214,
+      "C_TWO_SAMPLE": 3.5,
+      "ALPHA": 0.05,
+      "POWER": 0.8
+    },
+    "classification_thresholds": {
+      "D_MEDIUM": 0.5,
+      "D_LARGE": 0.8,
+      "BUDGET_MEDIUM": 5.0,
+      "BUDGET_LARGE": 3.13,
+      "LABEL_KNOWABLE": "knowable",
+      "LABEL_DISCIPLINE": "detectable_with_discipline",
+      "LABEL_UNKNOWABLE": "essentially_unknowable"
+    },
+    "equicorrelation_model": {
+      "formula": "N_eff = N / (1 + (N - 1) * rho)",
+      "RHO_VALUES_TABLE_1": [
+        0.0,
+        0.05,
+        0.1,
+        0.2
+      ],
+      "DEFAULT_RHO_ACTIVE_EQUITY": 0.1,
+      "DEFAULT_RHO_VC": 0.1,
+      "DEFAULT_RHO_CEO": 0.2,
+      "DEFAULT_RHO_FED": 0.2,
+      "DEFAULT_RHO_FILM": 0.1,
+      "DEFAULT_RHO_SUPERFORECAST": 0.0,
+      "CEILING_AT_RHO_010": 10.0
+    },
+    "basketball_free_throws": {
+      "LEAGUE_MEAN": 0.75,
+      "SIGMA": 0.43,
+      "SIGMA_SKILL": 0.1,
+      "SNR": 0.23,
+      "N_EFF": 5000,
+      "DETECTION_BUDGET": 16.0,
+      "ATTEMPTS_FOR_MEDIUM_EFFECT": 470
+    },
+    "basketball_coach": {
+      "SIGMA": 0.5,
+      "SIGMA_SKILL": 0.03,
+      "SNR": 0.06,
+      "N_SINGLE_SEASON": 82,
+      "BUDGET_SINGLE_SEASON": 0.54,
+      "N_CAREER": 1000,
+      "BUDGET_CAREER": 1.9
+    },
+    "basketball_championship": {
+      "P_FAVORITE_WINS_SERIES": 0.71,
+      "SERIES_TO_CHAMPIONSHIP": 4,
+      "P_FAVORITE_WINS_TITLE": 0.25,
+      "N_TEAMS": 30,
+      "PRIOR_BEST_TEAM": 0.0333,
+      "POSTERIOR_GIVEN_TITLE": 0.25,
+      "UPDATE_FACTOR": 6.0
+    },
+    "domain_calibrations": {
+      "nba_free_throws": {
+        "sigma": 0.43,
+        "sigma_skill": 0.1,
+        "snr": 0.23,
+        "n_eff": 5000,
+        "budget": 16.0,
+        "classification": "knowable",
+        "sigma_convention": "conditional",
+        "citation": "Empirical NBA career free-throw distribution"
+      },
+      "high_frequency_trading": {
+        "sigma_range": [
+          0.01,
+          0.03
+        ],
+        "sigma_point": 0.02,
+        "sigma_skill": 0.005,
+        "snr": 0.25,
+        "n_eff_range": [
+          100000,
+          10000000
+        ],
+        "n_eff_point": 1000000,
+        "budget_at_n_1e6": 250.0,
+        "classification": "knowable",
+        "sigma_convention": "conditional",
+        "citation": "HFT industry approximations"
+      },
+      "tournament_chess": {
+        "sigma": 0.5,
+        "sigma_skill": 0.3,
+        "snr": 0.6,
+        "n_eff": 3000,
+        "budget": 33.0,
+        "classification": "knowable",
+        "sigma_convention": "conditional",
+        "draw_handling": "draws folded into non-success for Bernoulli reduction",
+        "citation": "Elo (1978); FIDE rating lists"
+      },
+      "superforecasting": {
+        "sigma_range": [
+          0.15,
+          0.25
+        ],
+        "sigma_point": 0.2,
+        "sigma_skill": 0.05,
+        "snr": 0.25,
+        "n": 500,
+        "n_eff": 500,
+        "budget": 5.6,
+        "classification": "detectable_with_discipline",
+        "sigma_convention": "conditional",
+        "within_question_standardization": true,
+        "brier_scale": "0_to_2",
+        "citation": "Mellers et al. (2014, 2015)"
+      },
+      "active_equity": {
+        "sigma_range": [
+          0.03,
+          0.08
+        ],
+        "sigma_point": 0.05,
+        "sigma_skill": 0.02,
+        "snr": 0.4,
+        "table1_raw_n_annual_returns": 30,
+        "n_eff_range_calibration": [
+          10,
+          40
+        ],
+        "n_eff_point_calibration": 25,
+        "budget_at_n_eff_25": 2.0,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "conditional",
+        "top_decile_note": "Only true annual alpha > 3% (d > 1.5) is marginally detectable",
+        "citation": "Wermers (2000); Fama & French (2010); Barras, Scaillet, & Wermers (2010)"
+      },
+      "venture_capital": {
+        "sigma_range": [
+          1.0,
+          1.6
+        ],
+        "sigma_point": 1.3,
+        "sigma_skill": 0.7,
+        "snr": 0.54,
+        "n_eff_range": [
+          10,
+          30
+        ],
+        "n_eff_point": 20,
+        "budget_at_n_eff_20": 2.4,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "conditional",
+        "sorensen_deal_flow_fraction": 0.66,
+        "citation": "Cochrane (2005); Korteweg & Sorensen (2017); Sorensen (2007)"
+      },
+      "fortune500_ceo": {
+        "sigma_range": [
+          0.1,
+          0.25
+        ],
+        "sigma_point": 0.18,
+        "sigma_skill": 0.04,
+        "snr": 0.22,
+        "n_eff": 7,
+        "budget": 0.58,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "conditional",
+        "benchmark_adjustment": "industry-adjusted annual total shareholder return",
+        "citation": "Bertrand & Mullainathan (2001); Kaplan, Klebanov, & Sorensen (2012)"
+      },
+      "fed_forecast": {
+        "sigma": 0.04,
+        "sigma_skill": 0.005,
+        "snr": 0.125,
+        "n_eff": 20,
+        "budget": 0.56,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "conditional",
+        "citation": "Loungani (2001)"
+      },
+      "film_director": {
+        "sigma_range": [
+          2.0,
+          3.0
+        ],
+        "sigma_point": 2.5,
+        "sigma_skill": 1.0,
+        "snr": 0.4,
+        "n_eff": 6,
+        "budget": 0.98,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "conditional",
+        "citation": "De Vany (2003); Salganik, Dodds, & Watts (2006)"
+      },
+      "founder_ceo": {
+        "n_eff": 1,
+        "snr": 0.0,
+        "budget": 0.0,
+        "classification": "essentially_unknowable",
+        "sigma_convention": "unidentifiable",
+        "identifiability": "unidentifiable_single_outcome",
+        "success_rate_prior_success": 0.3,
+        "success_rate_first_time": 0.18,
+        "citation": "Gompers, Kovner, Lerner, & Scharfstein (2010)"
+      }
+    },
+    "table1_inputs": {
+      "domains": [
+        {
+          "name": "active_equity",
+          "snr": 0.4,
+          "raw_n": 30,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        },
+        {
+          "name": "venture_capital",
+          "snr": 0.54,
+          "raw_n": 30,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        },
+        {
+          "name": "fortune500_ceo",
+          "snr": 0.22,
+          "raw_n": 40,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        },
+        {
+          "name": "fed_forecast",
+          "snr": 0.125,
+          "raw_n": 40,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        },
+        {
+          "name": "film_director",
+          "snr": 0.4,
+          "raw_n": 10,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        },
+        {
+          "name": "superforecasting",
+          "snr": 0.25,
+          "raw_n": 500,
+          "rho_values": [
+            0.0,
+            0.05,
+            0.1,
+            0.2
+          ]
+        }
+      ],
+      "verified_examples": [
+        {
+          "domain": "superforecasting",
+          "rho": 0.05,
+          "n_eff": 19.27,
+          "budget": 1.1
+        },
+        {
+          "domain": "active_equity",
+          "rho": 0.05,
+          "n_eff": 12.24,
+          "budget": 1.4
+        }
+      ]
+    },
+    "population_validation_methodology": {
+      "framingham_analogy": true,
+      "active_share_definition": "fraction of fund holdings differing from benchmark index",
+      "active_share_high": 0.8,
+      "active_share_low": 0.6,
+      "ceo_trait_sample_size": 300,
+      "ceo_trait_clusters": [
+        "execution_skills",
+        "persistence",
+        "analytical_orientation"
+      ],
+      "stage_gate_attribution_default": "process_level",
+      "management_practice_dimensions": [
+        "monitoring",
+        "targets",
+        "incentives"
+      ],
+      "idiosyncrasy_limit": "unvalidatable_by_construction",
+      "validation_rule": "estimate on population that includes failures; validate out of sample"
+    },
+    "bayesian_integration": {
+      "posterior_form": "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)",
+      "outcome_weight_formula": "SNR^2 * N_eff",
+      "unknowable_behavior": "posterior_dominated_by_process_prior",
+      "error_1": "discarding_outcome_information_entirely",
+      "error_2": "treating_process_metrics_as_replacement_oracle"
+    },
+    "cumulative_advantage": {
+      "decomposition": "Total Observed Advantage = Intrinsic Skill + Cumulative Structural Advantage",
+      "sorensen_deal_flow_fraction": 0.66,
+      "sorensen_intrinsic_skill_fraction": 0.34,
+      "mechanisms": [
+        "better_deals_flow_to_top_venture_firms",
+        "better_recruits_flow_to_top_coaches",
+        "more_capital_flows_to_top_managers"
+      ],
+      "correction_1": "substitute_population_validated_process_metrics",
+      "correction_2": "distinguish_total_advantage_from_intrinsic_skill",
+      "goodhart_lucas_acknowledged": true
+    },
+    "multiplicity_correction": {
+      "method": "false_discovery_rate",
+      "reference": "Barras, Scaillet, & Wermers (2010)",
+      "map_assumption": "actor_specified_in_advance",
+      "ex_post_factor": "strictly_harder_than_map_suggests",
+      "top_tail_principle": "extreme_outcome_indicates_unreliability_in_heavy_tailed_domains",
+      "action": "actively_discount_top_tail"
+    },
+    "algorithms": {
+      "algorithm_1_detection_budget_screening": {
+        "inputs": [
+          "sigma",
+          "sigma_skill",
+          "N_eff",
+          "optional_d"
+        ],
+        "steps": [
+          "compute SNR = sigma_skill / sigma",
+          "compute Budget = SNR * sqrt(N_eff)",
+          "if Budget > 5.0: classify as knowable",
+          "elif Budget >= 3.13: classify as detectable_with_discipline",
+          "else: classify as essentially_unknowable"
+        ],
+        "outputs": [
+          "SNR",
+          "Budget",
+          "classification"
+        ]
+      },
+      "algorithm_2_equicorrelation_adjustment": {
+        "inputs": [
+          "N",
+          "rho"
+        ],
+        "steps": [
+          "if N == 1: N_eff = 1",
+          "else: N_eff = N / (1 + (N - 1) * rho)",
+          "note ceiling: lim N_eff = 1 / rho"
+        ],
+        "outputs": [
+          "N_eff"
+        ]
+      },
+      "algorithm_3_population_validation": {
+        "inputs": [
+          "population_features_X",
+          "population_outcomes_Y",
+          "individual_features_x_star"
+        ],
+        "steps": [
+          "estimate Y ~ f(X; theta) on population including failures",
+          "validate out of sample or via temporal holdout",
+          "if predictive validity confirmed:",
+          "    compute predicted outcome f(x_star; theta_hat)",
+          "    use as process prior pi_process",
+          "else: do not use the metric for individual evaluation"
+        ],
+        "outputs": [
+          "pi_process",
+          "validated_metric_flag"
+        ]
+      },
+      "algorithm_4_bayesian_integration": {
+        "inputs": [
+          "pi_process",
+          "L_outcome",
+          "SNR",
+          "N_eff"
+        ],
+        "steps": [
+          "compute weight w = SNR^2 * N_eff",
+          "compute Posterior proportional to pi_process * L_outcome^w",
+          "if w is small: posterior is dominated by pi_process",
+          "if w is large: outcome record moves posterior away from prior"
+        ],
+        "outputs": [
+          "posterior_evaluation"
+        ]
+      },
+      "algorithm_5_cumulative_advantage_correction": {
+        "inputs": [
+          "Advantage_total",
+          "Advantage_structural"
+        ],
+        "steps": [
+          "if domain is essentially unknowable: do not attribute outcomes to skill",
+          "else:",
+          "    Skill_intrinsic = Advantage_total - Advantage_structural",
+          "    attribute only Skill_intrinsic to the actor"
+        ],
+        "outputs": [
+          "Skill_intrinsic"
+        ]
+      }
+    },
+    "methodological_notes": [
+      "Epistemic claim only: skill may exist even when the public record cannot reveal it.",
+      "Map is drawn for one-sample detection; two-sample and selection questions are strictly harder.",
+      "Every domain has SNR < 1: noise exceeds skill dispersion in every consequential domain.",
+      "Top tail in heavy-tailed domains should be discounted, not celebrated.",
+      "Process metrics must be validated on a population that includes failures.",
+      "Idiosyncratic strategy is unvalidatable by construction.",
+      "Cumulative advantage contaminates even detectable skill signals.",
+      "The inequality is a screening instrument; use domain-specific econometrics for marginal cases."
+    ]
+  }
+}

@@ -1,0 +1,681 @@
+# =============================================================================
+#
+#  Study configuration: Lucky or Good? Outcome Noise, Effective Sample
+#  Size, and the Attribution of Skill
+#
+#  This file holds every parameter in the STUDY_CONFIG_REVISED dictionary of
+#  the notebook, value for value. Load it with yaml.safe_load and pass the
+#  result to run_lucky_or_good_replication as its `config` argument.
+#
+#  Contents:
+#  - Study metadata, equations and descriptive algorithm steps
+#  - Detection constants and classification thresholds
+#  - Equicorrelation defaults and Table 1 inputs
+#  - Basketball worked examples
+#  - Calibrations of the ten decision domains
+#  - Population validation, Bayesian integration, cumulative advantage and
+#    multiplicity settings
+#  - Methodological notes
+#
+#  Before changing a value:
+#  - The notebook also reads some constants from its own dictionary when its
+#    cells run, for example C0, D_MEDIUM, D_LARGE and LEAGUE_MEAN. Change
+#    those in the notebook as well as here.
+#  - The run compares its results with the paper's published values, so a
+#    changed calibration can stop the run with an error.
+#
+#  Paper Reference:
+#  Ulrich, K. T. (2026). Lucky or Good? Outcome Noise, Effective Sample
+#  Size, and the Attribution of Skill. arXiv preprint arXiv:2607.27544.
+#  https://arxiv.org/abs/2607.27544
+#
+#  Author: CS Chirinda
+#  License: MIT
+#  Version: 1.0.0
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# The study metadata block identifying the replicated paper
+# -----------------------------------------------------------------------------
+study_metadata:
+  # The full paper title
+  title: "Lucky or Good? Outcome Noise, Effective Sample Size, and the Attribution of Skill"
+  # The paper's author
+  author: "Karl T. Ulrich"
+  # The author's affiliation
+  affiliation: "The Wharton School, University of Pennsylvania"
+  # The paper's date
+  paper_date: "July 30, 2026"
+  # The replication goal of this pipeline
+  replication_goal: "Regenerate the knowability map, Table 1, worked basketball examples, and prescriptive methodology from raw inputs."
+
+# -----------------------------------------------------------------------------
+# Equations of the study, as descriptive text. The code does not read them.
+# -----------------------------------------------------------------------------
+equations:
+  # Smallest detectable skill difference (text before Eq. 1)
+  min_detectable_skill: "alpha_star = 2.5 * sigma / sqrt(N_eff)"
+  # Pooled cross-actor dispersion (text before Eq. 1)
+  pooled_cross_actor_dispersion: "sigma_pooled = sqrt(sigma^2 + sigma_skill^2)"
+  # Constant for comparing two actors (text before Eq. 1)
+  two_sample_constant: "C_two_sample = 2.5 * sqrt(2) = 3.5355 approximately 3.5"
+  # Signal-to-noise ratio per observation (text before Eq. 1)
+  snr_definition: "SNR = sigma_skill / sigma"
+  # Eq. (1) of the paper: the detectability inequality
+  central_detectability_inequality: "SNR * sqrt(N_eff) > 2.5 / d"
+  # Detection budget: the left-hand side of Eq. (1)
+  detection_budget: "Budget = SNR * sqrt(N_eff)"
+  # Eq. (2) of the paper: effective sample size under correlation
+  equicorrelation_model: "N_eff = N / (1 + (N - 1) * rho)"
+  # Limit of Eq. (2) for a long record and rho above zero
+  effective_sample_size_ceiling: "lim_{N->inf} N_eff = 1 / rho"
+  # Weight of the outcome record in a posterior (Section 3)
+  outcome_evidence_weight: "weight = SNR^2 * N_eff"
+  # Bayes' rule for one title; written out here, not in the paper
+  championship_posterior: "P(best|title) = (p_title * pi) / (p_title * pi + ((1 - p_title) / (N_teams - 1)) * (1 - pi))"
+  # Brier score on the 0-to-2 convention
+  brier_score_0_to_2: "Brier_i = 2 * (f_i - o_i)^2"
+  # Benchmark-adjusted return
+  benchmark_adjusted_return: "adj_ret_t = firm_annual_return_t - benchmark_annual_return_t"
+  # Population model of outcomes on observable features
+  population_validation_model: "Y ~ f(X; theta)"
+  # Process prior combined with the weighted outcome record
+  bayesian_posterior: "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)"
+  # Skill left after structural advantage is removed
+  cumulative_advantage_correction: "Skill_intrinsic = Advantage_total - Advantage_structural"
+
+# -----------------------------------------------------------------------------
+# Power-analysis constants of the framework
+# -----------------------------------------------------------------------------
+detection_statistics:
+  # The z-quantile for one-sided 5 percent significance
+  Z_ALPHA: 1.645
+  # The z-quantile for 80 percent power
+  Z_BETA: 0.842
+  # The one-sample constant, equal to z_alpha plus z_beta (2.487) rounded to
+  # 2.5
+  C0: 2.5
+  # The square-root-of-two inflation factor for two-sample comparisons
+  TWO_SAMPLE_FACTOR: 1.414214
+  # The two-sample constant displayed as 3.5 (internal value is 2.5 * sqrt(2))
+  C_TWO_SAMPLE: 3.5
+  # The significance level
+  ALPHA: 0.05
+  # The statistical power
+  POWER: 0.8
+
+# -----------------------------------------------------------------------------
+# Classification thresholds of the map
+# -----------------------------------------------------------------------------
+classification_thresholds:
+  # Cohen's medium effect in sigma_skill units
+  D_MEDIUM: 0.5
+  # Cohen's large effect in sigma_skill units
+  D_LARGE: 0.8
+  # The medium-effect budget cutoff, exactly 2.5 / 0.5
+  BUDGET_MEDIUM: 5.0
+  # Large-effect cutoff as the paper displays it; the code uses exactly 3.125
+  BUDGET_LARGE: 3.13
+  # The knowable classification label
+  LABEL_KNOWABLE: "knowable"
+  # The detectable-with-discipline classification label
+  LABEL_DISCIPLINE: "detectable_with_discipline"
+  # The essentially-unknowable classification label
+  LABEL_UNKNOWABLE: "essentially_unknowable"
+
+# -----------------------------------------------------------------------------
+# Equicorrelation model parameters
+# -----------------------------------------------------------------------------
+equicorrelation_model:
+  # The equicorrelation formula
+  formula: "N_eff = N / (1 + (N - 1) * rho)"
+  # The correlation grid of Table 1
+  RHO_VALUES_TABLE_1: [0.0, 0.05, 0.1, 0.2]
+  # The default rho for active equity within the stated [0.05, 0.15]
+  DEFAULT_RHO_ACTIVE_EQUITY: 0.1
+  # The default rho for venture capital
+  DEFAULT_RHO_VC: 0.1
+  # The default rho for chief executives
+  DEFAULT_RHO_CEO: 0.2
+  # The default rho for Fed forecasts
+  DEFAULT_RHO_FED: 0.2
+  # The default rho for film directors
+  DEFAULT_RHO_FILM: 0.1
+  # The default rho for superforecasting (tournament design minimizes
+  # correlation)
+  DEFAULT_RHO_SUPERFORECAST: 0.0
+  # The ceiling of N_eff at rho equal to 0.10
+  CEILING_AT_RHO_010: 10.0
+
+# -----------------------------------------------------------------------------
+# Basketball free-throw worked example
+# -----------------------------------------------------------------------------
+basketball_free_throws:
+  # The league mean free-throw probability
+  LEAGUE_MEAN: 0.75
+  # The per-attempt Bernoulli noise, sqrt(0.75 * 0.25)
+  SIGMA: 0.43
+  # The cross-player skill standard deviation
+  SIGMA_SKILL: 0.1
+  # The per-observation signal-to-noise ratio
+  SNR: 0.23
+  # The effective sample size over a career
+  N_EFF: 5000
+  # The detection budget, 0.23 * sqrt(5000)
+  DETECTION_BUDGET: 16.0
+  # The attempts needed for a medium effect, (5.0 / 0.23)^2 about 472, paper
+  # rounds to 470
+  ATTEMPTS_FOR_MEDIUM_EFFECT: 470
+
+# -----------------------------------------------------------------------------
+# Basketball coach worked example
+# -----------------------------------------------------------------------------
+basketball_coach:
+  # The per-game Bernoulli noise at maximum variance
+  SIGMA: 0.5
+  # The cross-coach skill standard deviation on win percentage
+  SIGMA_SKILL: 0.03
+  # The per-observation signal-to-noise ratio
+  SNR: 0.06
+  # The single-season game count
+  N_SINGLE_SEASON: 82
+  # The single-season detection budget, 0.06 * sqrt(82)
+  BUDGET_SINGLE_SEASON: 0.54
+  # The career game count
+  N_CAREER: 1000
+  # The career detection budget, 0.06 * sqrt(1000)
+  BUDGET_CAREER: 1.9
+
+# -----------------------------------------------------------------------------
+# Championship posterior worked example
+# -----------------------------------------------------------------------------
+basketball_championship:
+  # The probability the truly best team wins a single best-of-seven series
+  P_FAVORITE_WINS_SERIES: 0.71
+  # The number of series required to win the championship
+  SERIES_TO_CHAMPIONSHIP: 4
+  # The probability the best team wins the title, 0.71 to the fourth power
+  P_FAVORITE_WINS_TITLE: 0.25
+  # The number of teams in the league
+  N_TEAMS: 30
+  # The prior probability a given team is the best, 1 over 30
+  PRIOR_BEST_TEAM: 0.0333
+  # The posterior probability given the title under the full Bayes rule
+  POSTERIOR_GIVEN_TITLE: 0.25
+  # The update factor relative to the prior (paper says a factor of six or
+  # more)
+  UPDATE_FACTOR: 6.0
+
+# -----------------------------------------------------------------------------
+# Ten-domain calibrations of the knowability map
+# -----------------------------------------------------------------------------
+domain_calibrations:
+
+  # The NBA free-throw domain record (knowable)
+  nba_free_throws:
+    # The per-attempt conditional noise
+    sigma: 0.43
+    # The cross-player skill standard deviation
+    sigma_skill: 0.1
+    # The per-observation signal-to-noise ratio
+    snr: 0.23
+    # The effective sample size over a career
+    n_eff: 5000
+    # The detection budget
+    budget: 16.0
+    # The domain classification
+    classification: "knowable"
+    # The sigma convention (within-actor conditional noise)
+    sigma_convention: "conditional"
+    # The empirical citation for the calibration
+    citation: "Empirical NBA career free-throw distribution"
+
+  # The high-frequency trading domain record (knowable)
+  high_frequency_trading:
+    # The per-trade noise range
+    sigma_range: [0.01, 0.03]
+    # Point estimate of the noise: the midpoint of the range
+    sigma_point: 0.02
+    # The cross-firm skill standard deviation
+    sigma_skill: 0.005
+    # The per-observation signal-to-noise ratio
+    snr: 0.25
+    # The effective-sample-size range over a career
+    n_eff_range: [100000, 10000000]
+    # The central effective sample size
+    n_eff_point: 1000000
+    # The detection budget at one million effective observations
+    budget_at_n_1e6: 250.0
+    # The domain classification
+    classification: "knowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The calibration citation
+    citation: "HFT industry approximations"
+
+  # The tournament chess domain record (knowable)
+  tournament_chess:
+    # The per-game Bernoulli noise
+    sigma: 0.5
+    # The cross-player skill standard deviation
+    sigma_skill: 0.3
+    # The per-observation signal-to-noise ratio
+    snr: 0.6
+    # The effective sample size over a career
+    n_eff: 3000
+    # The detection budget
+    budget: 33.0
+    # The domain classification
+    classification: "knowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The draw-handling convention for the Bernoulli reduction
+    draw_handling: "draws folded into non-success for Bernoulli reduction"
+    # The calibration citation
+    citation: "Elo (1978); FIDE rating lists"
+
+  # The superforecasting domain record (boundary)
+  superforecasting:
+    # The per-question Brier-noise range
+    sigma_range: [0.15, 0.25]
+    # Point estimate of the noise: the midpoint of the range
+    sigma_point: 0.2
+    # The cross-forecaster skill standard deviation
+    sigma_skill: 0.05
+    # The per-observation signal-to-noise ratio
+    snr: 0.25
+    # The raw question count over the tournament
+    n: 500
+    # The effective sample size (rho equal to zero)
+    n_eff: 500
+    # The detection budget, 0.25 * sqrt(500)
+    budget: 5.6
+    # The config classification (boundary placement)
+    classification: "detectable_with_discipline"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The within-question standardization flag
+    within_question_standardization: true
+    # The Brier scale convention
+    brier_scale: "0_to_2"
+    # The calibration citation
+    citation: "Mellers et al. (2014, 2015)"
+
+  # The active equity domain record (essentially unknowable)
+  active_equity:
+    # The per-year noise range
+    sigma_range: [0.03, 0.08]
+    # Point estimate of per-year noise; chosen here, gives the published SNR
+    sigma_point: 0.05
+    # The cross-fund skill standard deviation
+    sigma_skill: 0.02
+    # The per-observation signal-to-noise ratio
+    snr: 0.4
+    # The Table-1 raw annual return count (30 years)
+    table1_raw_n_annual_returns: 30
+    # The calibration effective-sample-size range
+    n_eff_range_calibration: [10, 40]
+    # The calibration effective-sample-size point estimate
+    n_eff_point_calibration: 25
+    # The detection budget at the calibration n_eff
+    budget_at_n_eff_25: 2.0
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The top-decile note from the paper
+    top_decile_note: "Only true annual alpha > 3% (d > 1.5) is marginally detectable"
+    # The calibration citations
+    citation: "Wermers (2000); Fama & French (2010); Barras, Scaillet, & Wermers (2010)"
+
+  # The venture capital domain record (essentially unknowable)
+  venture_capital:
+    # The per-investment log-return noise range
+    sigma_range: [1.0, 1.6]
+    # Point estimate of the noise: the midpoint of the range
+    sigma_point: 1.3
+    # The cross-partner skill standard deviation
+    sigma_skill: 0.7
+    # The per-observation signal-to-noise ratio, 0.7 / 1.3
+    snr: 0.54
+    # The effective-sample-size range
+    n_eff_range: [10, 30]
+    # The central effective sample size
+    n_eff_point: 20
+    # The detection budget at n_eff 20
+    budget_at_n_eff_20: 2.4
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The Sorensen deal-flow fraction of apparent persistence
+    sorensen_deal_flow_fraction: 0.66
+    # The calibration citations
+    citation: "Cochrane (2005); Korteweg & Sorensen (2017); Sorensen (2007)"
+
+  # The Fortune 500 CEO domain record (essentially unknowable)
+  fortune500_ceo:
+    # The per-year benchmark-adjusted noise range
+    sigma_range: [0.1, 0.25]
+    # Point estimate of per-year noise; chosen here, gives the published SNR
+    sigma_point: 0.18
+    # The cross-CEO skill standard deviation
+    sigma_skill: 0.04
+    # The per-observation signal-to-noise ratio, 0.04 / 0.18
+    snr: 0.22
+    # The effective sample size (independent strategic decisions)
+    n_eff: 7
+    # The detection budget, 0.22 * sqrt(7)
+    budget: 0.58
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The benchmark adjustment convention
+    benchmark_adjustment: "industry-adjusted annual total shareholder return"
+    # The calibration citations
+    citation: "Bertrand & Mullainathan (2001); Kaplan, Klebanov, & Sorensen (2012)"
+
+  # The Fed forecast domain record (essentially unknowable)
+  fed_forecast:
+    # The per-forecast noise
+    sigma: 0.04
+    # The cross-forecaster skill standard deviation
+    sigma_skill: 0.005
+    # The per-observation signal-to-noise ratio
+    snr: 0.125
+    # The effective sample size over a career
+    n_eff: 20
+    # The detection budget, 0.125 * sqrt(20)
+    budget: 0.56
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The calibration citation
+    citation: "Loungani (2001)"
+
+  # The film director domain record (essentially unknowable)
+  film_director:
+    # The per-film log-revenue noise range
+    sigma_range: [2.0, 3.0]
+    # Point estimate of the noise: the midpoint of the range
+    sigma_point: 2.5
+    # The cross-director skill standard deviation
+    sigma_skill: 1.0
+    # The per-observation signal-to-noise ratio, 1.0 / 2.5
+    snr: 0.4
+    # The effective sample size over a career
+    n_eff: 6
+    # The detection budget, 0.40 * sqrt(6)
+    budget: 0.98
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention
+    sigma_convention: "conditional"
+    # The calibration citations
+    citation: "De Vany (2003); Salganik, Dodds, & Watts (2006)"
+
+  # The founder CEO domain record (essentially unknowable, extreme)
+  founder_ceo:
+    # The effective sample size of a single venture
+    n_eff: 1
+    # The representational SNR of zero (sigma_skill undefined)
+    snr: 0.0
+    # The representational budget of zero
+    budget: 0.0
+    # The domain classification
+    classification: "essentially_unknowable"
+    # The sigma convention marking non-identifiability
+    sigma_convention: "unidentifiable"
+    # The identifiability flag
+    identifiability: "unidentifiable_single_outcome"
+    # The success rate of founders with prior success
+    success_rate_prior_success: 0.3
+    # The success rate of first-time founders
+    success_rate_first_time: 0.18
+    # The calibration citation
+    citation: "Gompers, Kovner, Lerner, & Scharfstein (2010)"
+
+# -----------------------------------------------------------------------------
+# Table 1 sensitivity-grid inputs
+# -----------------------------------------------------------------------------
+table1_inputs:
+  # The six domains of Table 1 with their raw sample sizes
+  domains:
+    # Active equity with 30 raw annual returns
+    - name: "active_equity"
+      snr: 0.4
+      raw_n: 30
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+    # Venture capital with 30 raw investments
+    - name: "venture_capital"
+      snr: 0.54
+      raw_n: 30
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+    # Fortune 500 CEO with 40 raw quarters
+    - name: "fortune500_ceo"
+      snr: 0.22
+      raw_n: 40
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+    # Fed forecast with 40 raw quarters
+    - name: "fed_forecast"
+      snr: 0.125
+      raw_n: 40
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+    # Film director with 10 raw features
+    - name: "film_director"
+      snr: 0.4
+      raw_n: 10
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+    # Superforecasting with 500 raw questions
+    - name: "superforecasting"
+      snr: 0.25
+      raw_n: 500
+      rho_values: [0.0, 0.05, 0.1, 0.2]
+  # The verified examples that every implementation must reproduce
+  verified_examples:
+    # Superforecasting at rho 0.05
+    - domain: "superforecasting"
+      rho: 0.05
+      n_eff: 19.27
+      budget: 1.1
+    # Active equity at rho 0.05
+    - domain: "active_equity"
+      rho: 0.05
+      n_eff: 12.24
+      budget: 1.4
+
+# -----------------------------------------------------------------------------
+# Population-validation methodology
+# -----------------------------------------------------------------------------
+population_validation_methodology:
+  # The Framingham analogy flag
+  framingham_analogy: true
+  # The active-share definition
+  active_share_definition: "fraction of fund holdings differing from benchmark index"
+  # The high active-share threshold
+  active_share_high: 0.8
+  # The low active-share threshold
+  active_share_low: 0.6
+  # The CEO trait validation sample size
+  ceo_trait_sample_size: 300
+  # The CEO trait clusters
+  ceo_trait_clusters:
+    - "execution_skills"
+    - "persistence"
+    - "analytical_orientation"
+  # The default stage-gate attribution unit
+  stage_gate_attribution_default: "process_level"
+  # The management-practice dimensions
+  management_practice_dimensions:
+    - "monitoring"
+    - "targets"
+    - "incentives"
+  # The idiosyncrasy limit flag
+  idiosyncrasy_limit: "unvalidatable_by_construction"
+  # The validation rule
+  validation_rule: "estimate on population that includes failures; validate out of sample"
+
+# -----------------------------------------------------------------------------
+# Bayesian integration parameters
+# -----------------------------------------------------------------------------
+bayesian_integration:
+  # The posterior combination form
+  posterior_form: "Posterior proportional to pi_process * L_outcome^(SNR^2 * N_eff)"
+  # The outcome-evidence weight formula
+  outcome_weight_formula: "SNR^2 * N_eff"
+  # The unknowable-region posterior behavior
+  unknowable_behavior: "posterior_dominated_by_process_prior"
+  # The first error the framework prevents
+  error_1: "discarding_outcome_information_entirely"
+  # The second error the framework prevents
+  error_2: "treating_process_metrics_as_replacement_oracle"
+
+# -----------------------------------------------------------------------------
+# Cumulative-advantage correction parameters
+# -----------------------------------------------------------------------------
+cumulative_advantage:
+  # The total-advantage decomposition
+  decomposition: "Total Observed Advantage = Intrinsic Skill + Cumulative Structural Advantage"
+  # The Sorensen deal-flow fraction
+  sorensen_deal_flow_fraction: 0.66
+  # The Sorensen intrinsic-skill fraction
+  sorensen_intrinsic_skill_fraction: 0.34
+  # The mechanisms of cumulative advantage
+  mechanisms:
+    - "better_deals_flow_to_top_venture_firms"
+    - "better_recruits_flow_to_top_coaches"
+    - "more_capital_flows_to_top_managers"
+  # The first correction
+  correction_1: "substitute_population_validated_process_metrics"
+  # The second correction
+  correction_2: "distinguish_total_advantage_from_intrinsic_skill"
+  # The Goodhart-Lucas acknowledgment
+  goodhart_lucas_acknowledged: true
+
+# -----------------------------------------------------------------------------
+# Multiplicity-correction parameters
+# -----------------------------------------------------------------------------
+multiplicity_correction:
+  # The correction method
+  method: "false_discovery_rate"
+  # The reference methodology
+  reference: "Barras, Scaillet, & Wermers (2010)"
+  # The map's ex-ante assumption
+  map_assumption: "actor_specified_in_advance"
+  # The ex-post selection factor
+  ex_post_factor: "strictly_harder_than_map_suggests"
+  # The top-tail principle
+  top_tail_principle: "extreme_outcome_indicates_unreliability_in_heavy_tailed_domains"
+  # The prescribed action
+  action: "actively_discount_top_tail"
+
+# -----------------------------------------------------------------------------
+# The five procedures, as descriptive text. The code does not read them.
+# -----------------------------------------------------------------------------
+algorithms:
+
+  # Algorithm 1: detection-budget screening
+  algorithm_1_detection_budget_screening:
+    # The algorithm inputs
+    inputs:
+      - "sigma"
+      - "sigma_skill"
+      - "N_eff"
+      - "optional_d"
+    # The algorithm steps
+    steps:
+      - "compute SNR = sigma_skill / sigma"
+      - "compute Budget = SNR * sqrt(N_eff)"
+      - "if Budget > 5.0: classify as knowable"
+      - "elif Budget >= 3.13: classify as detectable_with_discipline"
+      - "else: classify as essentially_unknowable"
+    # The algorithm outputs
+    outputs:
+      - "SNR"
+      - "Budget"
+      - "classification"
+
+  # Algorithm 2: equicorrelation adjustment
+  algorithm_2_equicorrelation_adjustment:
+    # The algorithm inputs
+    inputs:
+      - "N"
+      - "rho"
+    # The algorithm steps
+    steps:
+      - "if N == 1: N_eff = 1"
+      - "else: N_eff = N / (1 + (N - 1) * rho)"
+      - "note ceiling: lim N_eff = 1 / rho"
+    # The algorithm outputs
+    outputs:
+      - "N_eff"
+
+  # Algorithm 3: population validation
+  algorithm_3_population_validation:
+    # The algorithm inputs
+    inputs:
+      - "population_features_X"
+      - "population_outcomes_Y"
+      - "individual_features_x_star"
+    # The algorithm steps
+    steps:
+      - "estimate Y ~ f(X; theta) on population including failures"
+      - "validate out of sample or via temporal holdout"
+      - "if predictive validity confirmed:"
+      - "    compute predicted outcome f(x_star; theta_hat)"
+      - "    use as process prior pi_process"
+      - "else: do not use the metric for individual evaluation"
+    # The algorithm outputs
+    outputs:
+      - "pi_process"
+      - "validated_metric_flag"
+
+  # Algorithm 4: Bayesian integration
+  algorithm_4_bayesian_integration:
+    # The algorithm inputs
+    inputs:
+      - "pi_process"
+      - "L_outcome"
+      - "SNR"
+      - "N_eff"
+    # The algorithm steps
+    steps:
+      - "compute weight w = SNR^2 * N_eff"
+      - "compute Posterior proportional to pi_process * L_outcome^w"
+      - "if w is small: posterior is dominated by pi_process"
+      - "if w is large: outcome record moves posterior away from prior"
+    # The algorithm outputs
+    outputs:
+      - "posterior_evaluation"
+
+  # Algorithm 5: cumulative-advantage correction
+  algorithm_5_cumulative_advantage_correction:
+    # The algorithm inputs
+    inputs:
+      - "Advantage_total"
+      - "Advantage_structural"
+    # The algorithm steps
+    steps:
+      - "if domain is essentially unknowable: do not attribute outcomes to skill"
+      - "else:"
+      - "    Skill_intrinsic = Advantage_total - Advantage_structural"
+      - "    attribute only Skill_intrinsic to the actor"
+    # The algorithm outputs
+    outputs:
+      - "Skill_intrinsic"
+
+# -----------------------------------------------------------------------------
+# Methodological notes of the study
+# -----------------------------------------------------------------------------
+methodological_notes:
+  - "Epistemic claim only: skill may exist even when the public record cannot reveal it."
+  - "Map is drawn for one-sample detection; two-sample and selection questions are strictly harder."
+  - "Every domain has SNR < 1: noise exceeds skill dispersion in every consequential domain."
+  - "Top tail in heavy-tailed domains should be discounted, not celebrated."
+  - "Process metrics must be validated on a population that includes failures."
+  - "Idiosyncratic strategy is unvalidatable by construction."
+  - "Cumulative advantage contaminates even detectable skill signals."
+  - "The inequality is a screening instrument; use domain-specific econometrics for marginal cases."

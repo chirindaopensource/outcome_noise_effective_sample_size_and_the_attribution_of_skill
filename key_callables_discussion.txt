@@ -1,0 +1,217 @@
+## Key callables, Tasks 1 to 13
+
+This document explains the 13 final orchestrators in the `outcome_noise_effective_sample_size_and_the_attribution_of_skill_draft.ipynb` notebook, one per task, in notebook order. Each orchestrator calls the step callables of its task in a fixed order, checks the result and returns it. Step callables and private helpers are described inside their parent task.
+
+Python implementation author: **CS Chirinda**.
+
+**Sources.** Each entry is based on the orchestrator's code, the step callables it calls and the configuration dictionary `STUDY_CONFIG_REVISED`. The methodological standard is the paper: Karl T. Ulrich (2026), *Lucky or Good? Outcome Noise, Effective Sample Size, and the Attribution of Skill*, arXiv:2607.27544. Quotations come from that paper. It numbers only two equations: Eq. (1), the detectability inequality, and Eq. (2), the equicorrelation model.
+
+**How the 13 tasks fit together.** The paper asks when a record of outcomes says anything reliable about skill, and what an evaluator should use when it does not. The tasks follow that argument.
+
+- Tasks 1–2 check the study's constants and clean the input tables.
+- Tasks 3–4 compute the detection statistics and apply them to four basketball examples.
+- Tasks 5–7 place ten decision domains on the map, compute Table 1 and draw Figure 1.
+- Tasks 8–10 implement the five algorithms, test process metrics on populations, and combine those metrics with outcome records.
+- Tasks 11–12 check the results against the paper's published values and run the whole study.
+- Task 13 tests how far the conclusions depend on the assumptions.
+
+**Format of each entry.** Inputs, Process, Outputs, Transformation (how input data become output data), Research role (the element of the paper that the callable implements, with a quotation), Equations, and Implementation distinction (a choice the code makes that the paper leaves open, or a limit on what the result shows).
+
+**Notation.** Outcome noise $\sigma$ is the spread of outcomes for a given level of true skill, and $\sigma_{\mathrm{skill}}$ is the spread of true skill across actors. Their ratio is $\mathrm{SNR}=\sigma_{\mathrm{skill}}/\sigma$. An actor has $N$ raw outcomes with pairwise correlation $\rho$, worth $N_{\mathrm{eff}}$ independent ones. The effect size $d$ is measured in units of $\sigma_{\mathrm{skill}}$. The detection budget is $B=\mathrm{SNR}\sqrt{N_{\mathrm{eff}}}$.
+
+**Data boundary.** The figures taken from the paper are calibration values and comparison targets stored in the configuration. The paper supplies no dataset. The project was tested on synthetic tables only, so any estimate from those tables shows that the code works, not that a claim about real actors is true.
+
+### Task 1 — `validate_study_configuration`
+
+- **Inputs**: `config` (the study configuration) and `dataframes` (the 13 input tables by name).
+- **Process**: `validate_config_completeness` checks the required keys; `coerce_to_schema` converts numbers and dates stored as text; `validate_schemas` checks columns and types; `validate_constants` recomputes the detection constants; `validate_domain_calibrations` recomputes every domain's SNR, budget and class.
+- **Outputs**: a dictionary with `validated_config`, `config_report`, `schema_report`, `constants_report` and `calibration_table`.
+- **Transformation**: the configuration and the tables become pass records and one calibration row per domain. The caller's tables are not altered.
+- **Research role**: confirms the constants behind the threshold, set "at a one-sided 5 percent significance level and 80 percent power".
+- **Equations**: the constant and the two budget thresholds:
+
+$$
+z_{0.95}+z_{0.80}=1.645+0.842\approx 2.5,\qquad \frac{2.5}{0.5}=5.0,\qquad \frac{2.5}{0.8}=3.125.
+$$
+
+- **Implementation distinction**: any violation raises `ConfigError`. The paper displays the lower threshold as 3.13; the code classifies on the exact 3.125. Superforecasting may differ from its arithmetic class, because the paper places it at the boundary.
+
+### Task 2 — `cleanse_and_normalize`
+
+- **Inputs**: `dataframes`, the 13 raw tables.
+- **Process**: `cleanse_dataframes` converts types, then drops unparseable rows, null identifiers and duplicates; `apply_filters` applies six sample rules; `construct_derived_variables` adds the derived columns.
+- **Outputs**: a dictionary with `cleaned_dataframes`, `quality_report`, `derived_report` and `pipeline_note`.
+- **Transformation**: raw tables become typed, filtered tables with career attempts, benchmark-adjusted returns and Brier scores, with a count of every row removed.
+- **Research role**: prepares the units the paper uses, including Brier scores "on the Good Judgment Project's 0-to-2 Brier convention", standardized within question.
+- **Equations**: for forecast $f_{i}$ of outcome $o_{i}$ on question $q$, and for return $r_{t}$ against benchmark $b_{t}$,
+
+$$
+\mathrm{Brier}_{i}=2(f_{i}-o_{i})^{2},\qquad z_{i}=\frac{\mathrm{Brier}_{i}-\mathrm{mean}_{q}}{\mathrm{sd}_{q}},\qquad \mathrm{adj}_{t}=r_{t}-b_{t}.
+$$
+
+- **Implementation distinction**: the sample rules are choices of this implementation, for example at least 100 career attempts per shooter and classical chess games only. A question whose forecasts all score the same receives a standardized score of 0.
+
+### Task 3 — `run_core_statistics`
+
+- **Inputs**: `calibration_table` (one row per domain) and `config`.
+- **Process**: for each domain it calls `pooled_dispersion`, `compute_snr`, `detection_budget` and `classify_domain`. It then tests the limits of the sample-size formula, two worked cells of Table 1 and the classification boundaries.
+- **Outputs**: a dictionary with `enriched_table` and `verification`.
+- **Transformation**: noise, skill spread and sample size become a pooled dispersion, an SNR, a budget and a class for each domain.
+- **Research role**: implements the paper's central statistic, whose left-hand side is "the actor's 'detection budget'".
+- **Equations**: Eq. (1), the smallest detectable skill difference, and the pooled dispersion:
+
+$$
+\mathrm{SNR}\sqrt{N_{\mathrm{eff}}}\gt\frac{2.5}{d},\qquad \alpha^{\ast}\approx\frac{2.5\sigma}{\sqrt{N_{\mathrm{eff}}}},\qquad \sigma_{\mathrm{pooled}}=\sqrt{\sigma^{2}+\sigma_{\mathrm{skill}}^{2}}.
+$$
+
+- **Implementation distinction**: a budget of exactly 5.0 or 3.125 counts as detectable with discipline. The founder row gets a budget of 0, because its skill spread cannot be identified. The Task 12 pipeline calls the step callables of this task directly, not this orchestrator.
+
+### Task 4 — `run_basketball_examples`
+
+- **Inputs**: `dataframes` (it needs `df_nba_free_throws` and `df_nba_coach_games`) and `config`.
+- **Process**: `free_throw_worked_example` computes the free-throw case from the paper's values and again from the table; `coach_worked_example` computes one season and a career; `championship_posterior` applies Bayes' rule to one title.
+- **Outputs**: a dictionary with `free_throws`, `coach` and `championship`.
+- **Transformation**: a few parameters per example become budgets, classes and one posterior probability.
+- **Research role**: reproduces the four examples that show the same domain "can support reliable skill inference" in some settings and not in others.
+- **Equations**: title probability $p$ from a series win rate of 0.71, then the posterior with $T=30$ teams and prior $\pi=1/T$:
+
+$$
+p=0.71^{4}\approx 0.254,\qquad P(\mathrm{best}\mid\mathrm{title})=\frac{p\pi}{p\pi+\frac{1-p}{T-1}(1-\pi)}\approx 0.254.
+$$
+
+- **Implementation distinction**: the posterior equals $p$, because the prior is uniform and every other team is assumed equally likely to win. The attempts needed for a medium effect come to about 462 from the unrounded SNR; the paper's 470 is reported beside it.
+
+### Task 5 — `build_domain_calibration_table`
+
+- **Inputs**: `config`, of which it uses the `domain_calibrations` block.
+- **Process**: `assemble_knowable_domains` builds three rows, `assemble_boundary_domain` one and `assemble_unknowable_domains` six; the orchestrator joins them and checks the columns, the order and the row count.
+- **Outputs**: a table of ten domains with $\sigma$, $\sigma_{\mathrm{skill}}$, SNR, $N_{\mathrm{eff}}$, budget, two classifications and notes.
+- **Transformation**: published ranges and point values become one central estimate per domain, and then a position on the map.
+- **Research role**: implements the calibrations of Section 3. The paper's claims "are supported by the approximate region of the placement and not by the point estimates".
+- **Equations**: for domain $k$, with class limits 5.0 and 3.125,
+
+$$
+\mathrm{SNR}_{k}=\frac{\sigma_{\mathrm{skill},k}}{\sigma_{k}},\qquad B_{k}=\mathrm{SNR}_{k}\sqrt{N_{\mathrm{eff},k}}.
+$$
+
+- **Implementation distinction**: superforecasting has a budget of 5.59, which is arithmetically knowable, but the paper reads it as detectable with discipline. The table keeps the paper's class in `classification` and the arithmetic one in `classification_arithmetic`.
+
+### Task 6 — `build_table1`
+
+- **Inputs**: `config`, of which it uses the `table1_inputs` block.
+- **Process**: `build_table1_grid` crosses six domains with four correlations; `compute_table1_cells` computes 24 budgets; `verify_table1_claims` tests three statements the paper makes about the table.
+- **Outputs**: a dictionary with `tidy` (one row per cell), `wide` (the layout of Table 1) and `verification`.
+- **Transformation**: an SNR and a raw count per domain become an effective sample size and a budget at each correlation.
+- **Research role**: reproduces Table 1 and its conclusion that "correlation only deepens the verdicts".
+- **Equations**: Eq. (2) and its ceiling:
+
+$$
+N_{\mathrm{eff}}=\frac{N}{1+(N-1)\rho},\qquad \lim_{N\to\infty}N_{\mathrm{eff}}=\frac{1}{\rho}\quad(\rho\gt 0).
+$$
+
+- **Implementation distinction**: a failed statement raises an error, so no table is returned that contradicts the text. Active equity uses 30 annual returns here but 25 effective observations on the map, as in the paper.
+
+### Task 7 — `build_figure1`
+
+- **Inputs**: `calibration_table` (ten rows), `config` and an optional `output_dir`.
+- **Process**: `build_contour_data` computes the two threshold curves; `compute_domain_placements` finds each point and the size of its ellipse; `render_knowability_map` draws and saves the figure.
+- **Outputs**: file paths, placements, contour data, the caption and the epistemic note, with one PNG and two CSV files on disk.
+- **Transformation**: SNR and effective sample size become logarithmic coordinates, and calibration ranges become ellipse widths and heights.
+- **Research role**: draws Figure 1, in which "Dashed contours mark the $d=0.5$ (medium effect) and $d=0.8$ (large effect) detection thresholds."
+- **Equations**: the contour for budget $B^{\ast}$ equal to 5.0 or 3.125, a line of slope $-2$ on log-log axes:
+
+$$
+N_{\mathrm{eff}}=\left(\frac{B^{\ast}}{\mathrm{SNR}}\right)^{2},\qquad \log_{10}N_{\mathrm{eff}}=2\log_{10}B^{\ast}-2\log_{10}\mathrm{SNR}.
+$$
+
+- **Implementation distinction**: the founder's SNR of zero has no logarithm, so it is drawn at 0.001 and marked unidentifiable. A domain without a published range gets a small default ellipse. The contours are drawn dotted rather than dashed.
+
+### Task 8 — `run_algorithms`
+
+- **Inputs**: `config`, an optional `calibration_table` and optional `process_data` (features, outcomes and one individual).
+- **Process**: Algorithm 1 screens nine domains; Algorithm 2 adjusts a sample size; Algorithm 3 validates a process metric; Algorithm 4 combines a prior with an outcome record; Algorithm 5 removes structural advantage.
+- **Outputs**: a dictionary with the results of the five algorithms and a small `battery` of reference cases.
+- **Transformation**: parameters and population data become classes, a validated flag, a weight, an unnormalized posterior and an intrinsic-skill residual.
+- **Research role**: turns the paper's prose into five callable procedures, since "The prescription is integration rather than substitution."
+- **Equations**: Algorithm 4 with likelihood $L$ and process prior $\pi$, and Algorithm 5 with total advantage $A$ and structural advantage $S$:
+
+$$
+w=\mathrm{SNR}^{2}N_{\mathrm{eff}},\qquad \mathrm{posterior}\propto\pi L^{w},\qquad \mathrm{skill}=A-S.
+$$
+
+- **Implementation distinction**: a metric is validated only when the lower bound of its 95 percent bootstrap interval beats chance (AUC above 0.5, or $R^{2}$ above 0). Without `process_data`, Algorithm 3 makes no claim. The inputs to Algorithms 4 and 5 here are illustrative. Algorithm 5 refuses to attribute skill in an unknowable domain.
+
+### Task 9 — `run_population_validation_protocol`
+
+- **Inputs**: `dataframes` (funds, forecasts, executives and drug programmes), `config`, an optional `calibration_table` and `seed`.
+- **Process**: `population_validation_protocol` tests four metrics out of sample; `validate_metric_comparability` requires at least 30 actors; `prescribe_evaluation_strategy` recommends a strategy for each domain.
+- **Outputs**: a dictionary with `examples`, `comparability` and `recommendations`.
+- **Transformation**: features and outcomes across a population become a validated flag, a prediction for one individual and one recommendation per domain.
+- **Research role**: implements the rule to use "process metrics whose predictive validity has been established on populations".
+- **Equations**: the metric supplies the prior for individual $\ast$ only if it passes, with $V$ the validation score and $c$ its chance level:
+
+$$
+Y\sim f(X;\theta),\qquad \pi_{\ast}=f(x_{\ast};\hat{\theta})\quad\text{if}\quad V_{\mathrm{lower}}\gt c.
+$$
+
+- **Implementation distinction**: funds and forecasts are split at the median date, and training rows whose outcomes were not yet known at that date are removed; executives and programmes use a random 70/30 split. The paper does not specify these rules. On the synthetic tables active share and Brier scores fail the test, and traits and stage-gate quality pass.
+
+### Task 10 — `run_bayesian_and_cumulative_advantage`
+
+- **Inputs**: `config` and optional `calibration_table`, `process_priors`, `actor_p_values`, `actor_ids` and `outcome_records`.
+- **Process**: `compute_posterior_evaluation` updates a prior with each outcome record; `corrected_intrinsic_skill` applies the deal-flow correction; `bsw_false_discovery_control` corrects for testing many actors.
+- **Outputs**: a dictionary with `posterior_evaluations`, `corrected_skills` and `multiplicity`.
+- **Transformation**: a prior and an individual record become a log posterior, and a set of p-values becomes q-values and an estimated number of false discoveries.
+- **Research role**: implements the statement that the record's weight "grows with $\mathrm{SNR}^{2}\times N_{\mathrm{eff}}$", and the paper's two corrections to outcome-based attribution.
+- **Equations**: with likelihood ratio $L$ of a skilled to a baseline actor, $m$ p-values and rejection threshold $t$,
+
+$$
+\log\mathrm{posterior}=\log\pi+w\log L+\mathrm{const},\qquad \hat{\pi}_{0}=\min\left(1,\frac{\lvert\lbrace p_{i}\gt 0.5\rbrace\rvert}{0.5m}\right),\qquad \hat{F}=\hat{\pi}_{0}mt.
+$$
+
+- **Implementation distinction**: the paper does not define $L$, so the likelihood ratio is a choice of this implementation. The posterior is unnormalized: use it to rank actors, not as a probability. Long records give extreme values, because each observation enters both $L$ and $w$. A prior of 0.05 is used, and labelled, when no metric was validated.
+
+### Task 11 — `verify_everything`
+
+- **Inputs**: `config`, `basketball_results`, `domain_table`, `table1_result`, `contour_data`, and optional `protocol_results` and `robustness_results`.
+- **Process**: `verify_arithmetic` compares computed with published numbers; `verify_classifications` tests each class at the central values and at the most favorable end of its range; `verify_structural_claims` tests four claims and writes a short report.
+- **Outputs**: a dictionary with three reports and `overall_pass`.
+- **Transformation**: results become a list of targets with expected value, computed value, tolerance and verdict.
+- **Research role**: checks the paper's own statements, such as "every domain we placed has SNR less than 1".
+- **Equations**: target $k$ passes when
+
+$$
+\lvert\mathrm{computed}_{k}-\mathrm{expected}_{k}\rvert\le\varepsilon_{k}.
+$$
+
+- **Implementation distinction**: tolerances follow the precision the paper prints, and any failure raises an error. The top-tail claim needs the Task 13 simulations; without them it is reported as pending. A pass means that the code agrees with the paper's published values, not that those values are true.
+
+### Task 12 — `run_lucky_or_good_replication`
+
+- **Inputs**: `config`, `dataframes` (required) and an optional `output_dir`.
+- **Process**: it runs Tasks 1 and 2, builds the domain table, computes pooled dispersions and sample sizes, then runs Tasks 4 and 6 to 11 in order. It saves each result and records it in a manifest.
+- **Outputs**: a dictionary of eleven entries, with Parquet, JSON, CSV and PNG files and `run_manifest.json` on disk.
+- **Transformation**: 13 raw tables and one configuration become the complete set of results for one run.
+- **Research role**: performs the study end to end, from the calibrations to a recommendation for each domain on how "the evaluator's posterior combines the two with weights set by their reliabilities".
+- **Equations**: it adds none of its own. The run is accepted only if all three reports of Task 11 pass:
+
+$$
+\mathrm{overall}=\mathrm{arithmetic}\wedge\mathrm{classification}\wedge\mathrm{structural}.
+$$
+
+- **Implementation distinction**: a validated metric supplies the prior for its domain in Task 10, and one individual's own record supplies the likelihood. The Task 13 analyses are not part of this run: the result marks them as pending, and they are called separately.
+
+### Task 13 — `run_robustness_analyses`
+
+- **Inputs**: `config` and optional `dataframes`, `calibration_table`, `sweep` and `seed`.
+- **Process**: `sensitivity_sweep` recomputes budgets at 11 correlations; `extreme_classifications` uses both ends of each range; `simulate_bsW_cross_section` and `denrell_liu_top_tail_probability` simulate selection; `rolling_window_validation` tests metrics year by year.
+- **Outputs**: a dictionary with the sweep, extremes, simulations, rolling validation, revised recommendations and a summary.
+- **Transformation**: one set of central results becomes a range of results under other assumptions.
+- **Research role**: tests the caveat that the top tail "is where outcome-based inference is least trustworthy".
+- **Equations**: with simulated skill $s_{i}$, noise $\varepsilon_{i}$ and $q_{0.9}$ the top-decile limit of skill, it estimates
+
+$$
+P\left(s_{j}\lt q_{0.9}\right),\qquad j=\arg\max_{i}(s_{i}+\varepsilon_{i}).
+$$
+
+- **Implementation distinction**: noise follows a Student t distribution with 3 degrees of freedom, compared with normal noise. In 50 simulated draws of 1,000 actors, the best observed actor was outside the true top decile in 94 percent of heavy-tailed draws and 40 percent of normal ones. A metric that fails year by year is removed from the recommendations.
