@@ -1,0 +1,51 @@
+# ============================================================================
+#
+#  Lucky or Good? Outcome Noise, Effective Sample Size, and the
+#  Attribution of Skill
+#
+#  Pinned dependencies of the independent implementation of "Lucky or Good?
+#  Outcome Noise, Effective Sample Size, and the Attribution of Skill" by
+#  Karl T. Ulrich (2026). Every version below is the one with which the
+#  notebook and the usage example were run, on Python 3.14.
+#
+#  Paper Reference:
+#  Ulrich, K. T. (2026). Lucky or Good? Outcome Noise, Effective Sample
+#  Size, and the Attribution of Skill. arXiv preprint arXiv:2607.27544.
+#  https://arxiv.org/abs/2607.27544
+#
+#  Author: CS Chirinda
+#  License: MIT
+#  Version: 1.0.0
+#
+#  Install with: pip install -r requirements.txt
+#
+# ============================================================================
+
+# Numerical computing and tables
+numpy==2.4.6
+pandas==3.0.3
+
+# Parquet engine, which pandas uses to save the cleaned tables
+pyarrow==23.0.1
+
+# Statistics: normal quantiles, the one-sample t-test and the
+# Benjamini-Hochberg procedure
+scipy==1.18.0
+statsmodels==0.14.6
+
+# Validation models, the AUC and R-squared
+scikit-learn==1.9.0
+
+# Figure 1, the knowability map
+matplotlib==3.11.0
+
+# Reading config.yaml
+PyYAML==6.0.3
+
+# Synthetic data of the usage example
+Faker==40.83.0
+
+# Running the notebook
+jupyter==1.1.1
+notebook==7.5.7
+ipykernel==6.31.0
